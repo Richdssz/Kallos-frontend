@@ -1,6 +1,7 @@
 "use client";
 
 import { ShieldCheck, Stethoscope } from "lucide-react";
+import { FormularioPerfil } from "@/components/configuracoes/FormularioPerfil";
 import { useAuthStore } from "@/store/painel/authStore";
 
 export default function ConfiguracoesPage() {
@@ -51,13 +52,15 @@ export default function ConfiguracoesPage() {
           </p>
         </div>
 
-        <div className="mt-6 rounded-xl border border-dashed border-verde-salvia px-4 py-10 text-center">
-          <p className="text-sm text-verde-acinzentado">
-            {administrador
-              ? "O formulário do consultório será adicionado na próxima etapa."
-              : "O formulário do perfil será adicionado na próxima etapa."}
-          </p>
-        </div>
+        {administrador ? (
+          <div className="mt-6 rounded-xl border border-dashed border-verde-salvia px-4 py-10 text-center">
+            <p className="text-sm text-verde-acinzentado">
+              O formulário do consultório será adicionado na próxima etapa.
+            </p>
+          </div>
+        ) : (
+          <FormularioPerfil />
+        )}
       </section>
     </main>
   );
