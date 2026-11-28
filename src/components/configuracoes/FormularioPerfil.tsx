@@ -3,20 +3,24 @@
 import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
-import { Save } from "lucide-react";
+import { Loader2, Save } from "lucide-react";
 import {
   perfilSchema,
   type PerfilFormData,
 } from "@/schemas/configuracoes/configuracoesSchema";
 import { useAuthStore } from "@/store/painel/authStore";
+import { useUiStore } from "@/store/uiStore";
 
 const classeCampo =
   "mt-2 w-full rounded-xl border border-salvia-claro bg-white px-3.5 py-2.5 text-sm text-verde-profundo outline-none transition-colors placeholder:text-verde-acinzentado/70 focus:border-verde-kallos focus:ring-2 focus:ring-verde-kallos/15";
 
 export function FormularioPerfil() {
   const usuario = useAuthStore((state) => state.usuario);
+  const mostrarNotificacao = useUiStore((state) => state.mostrarNotificacao);
 
   const [alteracoesSalvas, setAlteracoesSalvas] = useState(false);
+  const [salvando, setSalvando] = useState(false);
+  const [erroEnvio, setErroEnvio] = useState("");
 
   const {
     register,
@@ -33,15 +37,31 @@ export function FormularioPerfil() {
     },
   });
 
-  function salvarLocalmente(_dados: PerfilFormData) {
-    setAlteracoesSalvas(true);
+  async function salvarLocalmente(_dados: PerfilFormData) {
+    setSalvando(true);
+    setErroEnvio("");
+
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      setAlteracoesSalvas(true);
+      mostrarNotificacao("sucesso", "Perfil profissional atualizado.");
+    } catch {
+      setErroEnvio("Não foi possível salvar o perfil. Tente novamente.");
+      mostrarNotificacao("erro", "Não foi possível salvar o perfil.");
+    } finally {
+      setSalvando(false);
+    }
   }
 
   return (
     <form
       className="mt-6"
       onSubmit={handleSubmit(salvarLocalmente)}
-      onChange={() => setAlteracoesSalvas(false)}
+      onChange={() => {
+        setAlteracoesSalvas(false);
+        setErroEnvio("");
+      }}
+      aria-busy={salvando}
       noValidate
     >
       <div className="grid gap-5 md:grid-cols-2">
@@ -175,6 +195,15 @@ export function FormularioPerfil() {
         </div>
       </div>
 
+      {erroEnvio && (
+        <p
+          className="mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+          role="alert"
+        >
+          {erroEnvio}
+        </p>
+      )}
+
       <div className="mt-8 flex flex-col gap-3 border-t border-salvia-claro pt-6 sm:flex-row sm:items-center sm:justify-between">
         <p
           role="status"
@@ -188,10 +217,15 @@ export function FormularioPerfil() {
 
         <button
           type="submit"
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-verde-kallos px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-verde-profundo focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-verde-kallos"
+          disabled={salvando}
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-verde-kallos px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-verde-profundo focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-verde-kallos disabled:cursor-not-allowed disabled:opacity-60"
         >
-          <Save className="h-4 w-4" aria-hidden="true" />
-          Salvar alterações
+          {salvando ? (
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+          ) : (
+            <Save className="h-4 w-4" aria-hidden="true" />
+          )}
+          {salvando ? "Salvando..." : "Salvar alterações"}
         </button>
       </div>
     </form>

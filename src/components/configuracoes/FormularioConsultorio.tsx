@@ -4,13 +4,14 @@ import { ChangeEvent, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
-import { ImagePlus, Save, Trash2 } from "lucide-react";
+import { ImagePlus, Loader2, Save, Trash2 } from "lucide-react";
 import { KallosLogo } from "@/components/KallosLogo";
 import {
   consultorioSchema,
   type ConsultorioFormData,
 } from "@/schemas/configuracoes/configuracoesSchema";
 import { useConsultorioStore } from "@/store/painel/consultorioStore";
+import { useUiStore } from "@/store/uiStore";
 
 const classeCampo =
   "mt-2 w-full rounded-xl border border-salvia-claro bg-white px-3.5 py-2.5 text-sm text-verde-profundo outline-none transition-colors placeholder:text-verde-acinzentado/70 focus:border-verde-kallos focus:ring-2 focus:ring-verde-kallos/15";
@@ -22,8 +23,11 @@ export function FormularioConsultorio() {
   const valorPadraoSessao = useConsultorioStore(
     (state) => state.valorPadraoSessao,
   );
+  const mostrarNotificacao = useUiStore((state) => state.mostrarNotificacao);
 
   const [alteracoesSalvas, setAlteracoesSalvas] = useState(false);
+  const [salvando, setSalvando] = useState(false);
+  const [erroEnvio, setErroEnvio] = useState("");
   const [arquivoLogotipo, setArquivoLogotipo] = useState<File | null>(null);
   const [previewLogotipo, setPreviewLogotipo] = useState<string | null>(null);
   const [erroLogotipo, setErroLogotipo] = useState("");
@@ -52,8 +56,20 @@ export function FormularioConsultorio() {
     };
   }, []);
 
-  function salvarLocalmente(_dados: ConsultorioFormData) {
-    setAlteracoesSalvas(true);
+  async function salvarLocalmente(_dados: ConsultorioFormData) {
+    setSalvando(true);
+    setErroEnvio("");
+
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      setAlteracoesSalvas(true);
+      mostrarNotificacao("sucesso", "Dados do consultório atualizados.");
+    } catch {
+      setErroEnvio("Não foi possível salvar o consultório. Tente novamente.");
+      mostrarNotificacao("erro", "Não foi possível salvar o consultório.");
+    } finally {
+      setSalvando(false);
+    }
   }
 
   function liberarPreviewAtual() {
@@ -106,7 +122,11 @@ export function FormularioConsultorio() {
     <form
       className="mt-6"
       onSubmit={handleSubmit(salvarLocalmente)}
-      onChange={() => setAlteracoesSalvas(false)}
+      onChange={() => {
+        setAlteracoesSalvas(false);
+        setErroEnvio("");
+      }}
+      aria-busy={salvando}
       noValidate
     >
       <div className="grid gap-5 md:grid-cols-2">
@@ -311,6 +331,15 @@ export function FormularioConsultorio() {
         </div>
       </section>
 
+      {erroEnvio && (
+        <p
+          className="mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
+          role="alert"
+        >
+          {erroEnvio}
+        </p>
+      )}
+
       <div className="mt-8 flex flex-col gap-3 border-t border-salvia-claro pt-6 sm:flex-row sm:items-center sm:justify-between">
         <p
           role="status"
@@ -324,10 +353,15 @@ export function FormularioConsultorio() {
 
         <button
           type="submit"
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-verde-kallos px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-verde-profundo focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-verde-kallos"
+          disabled={salvando}
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-verde-kallos px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-verde-profundo focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-verde-kallos disabled:cursor-not-allowed disabled:opacity-60"
         >
-          <Save className="h-4 w-4" aria-hidden="true" />
-          Salvar alterações
+          {salvando ? (
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+          ) : (
+            <Save className="h-4 w-4" aria-hidden="true" />
+          )}
+          {salvando ? "Salvando..." : "Salvar alterações"}
         </button>
       </div>
     </form>
