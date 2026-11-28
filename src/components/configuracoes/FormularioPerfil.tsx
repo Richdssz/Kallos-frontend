@@ -16,6 +16,7 @@ const classeCampo =
 
 export function FormularioPerfil() {
   const usuario = useAuthStore((state) => state.usuario);
+  const atualizarUsuario = useAuthStore((state) => state.atualizarUsuario);
   const mostrarNotificacao = useUiStore((state) => state.mostrarNotificacao);
 
   const [alteracoesSalvas, setAlteracoesSalvas] = useState(false);
@@ -31,18 +32,19 @@ export function FormularioPerfil() {
     defaultValues: {
       nome: usuario?.nome ?? "",
       crp: usuario?.crp ?? "",
-      telefone: "(81) 99999-9999",
+      telefone: usuario?.telefone ?? "",
       email: usuario?.email ?? "",
-      especialidade: "Psicologia clínica",
+      especialidade: usuario?.especialidade ?? "",
     },
   });
 
-  async function salvarLocalmente(_dados: PerfilFormData) {
+  async function salvarLocalmente(dados: PerfilFormData) {
     setSalvando(true);
     setErroEnvio("");
 
     try {
       await new Promise((resolve) => setTimeout(resolve, 500));
+      atualizarUsuario(dados);
       setAlteracoesSalvas(true);
       mostrarNotificacao("sucesso", "Perfil profissional atualizado.");
     } catch {

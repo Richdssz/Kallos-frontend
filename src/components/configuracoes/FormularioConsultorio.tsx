@@ -19,9 +19,25 @@ const classeCampo =
 const TAMANHO_MAXIMO_LOGOTIPO = 2 * 1024 * 1024;
 const TIPOS_LOGOTIPO_PERMITIDOS = ["image/png", "image/jpeg", "image/webp"];
 
+function lerArquivoComoDataUrl(arquivo: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const leitor = new FileReader();
+    leitor.onload = () => resolve(String(leitor.result));
+    leitor.onerror = () => reject(new Error("Não foi possível ler o logotipo."));
+    leitor.readAsDataURL(arquivo);
+  });
+}
+
 export function FormularioConsultorio() {
+  const razaoSocial = useConsultorioStore((state) => state.razaoSocial);
+  const endereco = useConsultorioStore((state) => state.endereco);
+  const telefone = useConsultorioStore((state) => state.telefone);
   const valorPadraoSessao = useConsultorioStore(
     (state) => state.valorPadraoSessao,
+  );
+  const logoUrl = useConsultorioStore((state) => state.logoUrl);
+  const atualizarConsultorio = useConsultorioStore(
+    (state) => state.atualizarConsultorio,
   );
   const mostrarNotificacao = useUiStore((state) => state.mostrarNotificacao);
 
@@ -29,7 +45,8 @@ export function FormularioConsultorio() {
   const [salvando, setSalvando] = useState(false);
   const [erroEnvio, setErroEnvio] = useState("");
   const [arquivoLogotipo, setArquivoLogotipo] = useState<File | null>(null);
-  const [previewLogotipo, setPreviewLogotipo] = useState<string | null>(null);
+  const [previewLogotipo, setPreviewLogotipo] = useState<string | null>(logoUrl);
+  const [logotipoRemovido, setLogotipoRemovido] = useState(false);
   const [erroLogotipo, setErroLogotipo] = useState("");
   const inputLogotipoRef = useRef<HTMLInputElement>(null);
   const previewUrlRef = useRef<string | null>(null);
@@ -41,9 +58,9 @@ export function FormularioConsultorio() {
   } = useForm<ConsultorioFormData>({
     resolver: zodResolver(consultorioSchema),
     defaultValues: {
-      razaoSocial: "Kallos Psi Psicologia Ltda.",
-      endereco: "Rua das Acácias, 120 - Recife, PE",
-      telefone: "(81) 3333-4444",
+      razaoSocial,
+      endereco,
+      telefone,
       valorPadraoSessao: String(valorPadraoSessao),
     },
   });
@@ -56,12 +73,26 @@ export function FormularioConsultorio() {
     };
   }, []);
 
-  async function salvarLocalmente(_dados: ConsultorioFormData) {
+  async function salvarLocalmente(dados: ConsultorioFormData) {
     setSalvando(true);
     setErroEnvio("");
 
     try {
       await new Promise((resolve) => setTimeout(resolve, 500));
+      const novoLogoUrl = arquivoLogotipo
+        ? await lerArquivoComoDataUrl(arquivoLogotipo)
+        : logotipoRemovido
+          ? null
+          : undefined;
+
+      atualizarConsultorio({
+        razaoSocial: dados.razaoSocial,
+        endereco: dados.endereco,
+        telefone: dados.telefone,
+        valorPadraoSessao: Number(dados.valorPadraoSessao),
+        logoUrl: novoLogoUrl,
+      });
+      setLogotipoRemovido(false);
       setAlteracoesSalvas(true);
       mostrarNotificacao("sucesso", "Dados do consultório atualizados.");
     } catch {
@@ -103,6 +134,7 @@ export function FormularioConsultorio() {
     previewUrlRef.current = previewUrl;
     setArquivoLogotipo(arquivo);
     setPreviewLogotipo(previewUrl);
+    setLogotipoRemovido(false);
     setAlteracoesSalvas(false);
   }
 
@@ -110,6 +142,7 @@ export function FormularioConsultorio() {
     liberarPreviewAtual();
     setArquivoLogotipo(null);
     setPreviewLogotipo(null);
+    setLogotipoRemovido(true);
     setErroLogotipo("");
     setAlteracoesSalvas(false);
 

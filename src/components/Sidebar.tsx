@@ -56,6 +56,7 @@ export function Sidebar({ rotaAtiva, onNavegar, onSair }: SidebarProps) {
   const perfil = useAuthStore((s) => s.perfil);
   const consultorioNome = useConsultorioStore((s) => s.nome);
   const consultorioSubtitulo = useConsultorioStore((s) => s.subtitulo);
+  const consultorioLogoUrl = useConsultorioStore((s) => s.logoUrl);
   const menuRecolhido = useUIStore((s) => s.menuRecolhido);
   const menuMobileAberto = useUIStore((s) => s.menuMobileAberto);
   const alternarMenuRecolhido = useUIStore((s) => s.alternarMenuRecolhido);
@@ -87,11 +88,12 @@ export function Sidebar({ rotaAtiva, onNavegar, onSair }: SidebarProps) {
       >
         <div className="flex items-center gap-3 overflow-hidden">
           <Image
-            src="/kallos-k-mono-branco.svg"
+            src={consultorioLogoUrl ?? "/kallos-k-mono-branco.svg"}
             alt="Logo Kallos"
             width={36}
             height={36}
             className="h-9 w-9 shrink-0 object-contain"
+            unoptimized={Boolean(consultorioLogoUrl)}
             priority
           />
           {!modoRecolhido && (
