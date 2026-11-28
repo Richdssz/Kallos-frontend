@@ -164,8 +164,25 @@ export function ModalSessaoForm({
   }, [aberto, confirmandoCancelamento, processando, onFechar]);
 
   const dataSelecionada = watch("data");
+  const horarioSelecionado = watch("horario");
+  const duracaoSelecionada = watch("duracaoMinutos");
   const modalidadeSelecionada = watch("modalidade");
   const statusPagamentoSelecionado = watch("statusPagamento");
+
+  const horarioTermino = useMemo(() => {
+    if (!horarioSelecionado || !/^\d{2}:\d{2}$/.test(horarioSelecionado)) {
+      return null;
+    }
+    const duracao = Number(duracaoSelecionada);
+    if (!Number.isFinite(duracao) || duracao <= 0) {
+      return null;
+    }
+    const [horas, minutos] = horarioSelecionado.split(":").map(Number);
+    const totalMinutos = horas * 60 + minutos + duracao;
+    const horasFim = Math.floor((totalMinutos % (24 * 60)) / 60);
+    const minutosFim = totalMinutos % 60;
+    return `${String(horasFim).padStart(2, "0")}:${String(minutosFim).padStart(2, "0")}`;
+  }, [horarioSelecionado, duracaoSelecionada]);
 
   const anoSelecionado = useMemo(() => {
     if (!dataSelecionada || !/^\d{4}-\d{2}-\d{2}$/.test(dataSelecionada)) {
@@ -522,6 +539,14 @@ export function ModalSessaoForm({
                   <option value="60">60 min</option>
                   <option value="90">90 min</option>
                 </select>
+                {horarioTermino && (
+                  <p className="mt-1 text-xs text-[#556650]">
+                    Término previsto:{" "}
+                    <strong className="font-semibold text-[#1D2C20]">
+                      {horarioTermino}
+                    </strong>
+                  </p>
+                )}
               </div>
             </div>
 
