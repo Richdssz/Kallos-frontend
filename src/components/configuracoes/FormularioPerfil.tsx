@@ -1,18 +1,14 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { useState } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
 import { Save } from "lucide-react";
+import {
+  perfilSchema,
+  type PerfilFormData,
+} from "@/schemas/configuracoes/configuracoesSchema";
 import { useAuthStore } from "@/store/painel/authStore";
-
-interface DadosPerfil {
-  nome: string;
-  crp: string;
-  telefone: string;
-  email: string;
-  especialidade: string;
-}
-
-type CampoPerfil = keyof DadosPerfil;
 
 const classeCampo =
   "mt-2 w-full rounded-xl border border-salvia-claro bg-white px-3.5 py-2.5 text-sm text-verde-profundo outline-none transition-colors placeholder:text-verde-acinzentado/70 focus:border-verde-kallos focus:ring-2 focus:ring-verde-kallos/15";
@@ -20,30 +16,34 @@ const classeCampo =
 export function FormularioPerfil() {
   const usuario = useAuthStore((state) => state.usuario);
 
-  const [dados, setDados] = useState<DadosPerfil>({
-    nome: usuario?.nome ?? "",
-    crp: usuario?.crp ?? "",
-    telefone: "(81) 99999-9999",
-    email: usuario?.email ?? "",
-    especialidade: "Psicologia clínica",
-  });
   const [alteracoesSalvas, setAlteracoesSalvas] = useState(false);
 
-  function atualizarCampo(campo: CampoPerfil, valor: string) {
-    setDados((dadosAtuais) => ({
-      ...dadosAtuais,
-      [campo]: valor,
-    }));
-    setAlteracoesSalvas(false);
-  }
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<PerfilFormData>({
+    resolver: zodResolver(perfilSchema),
+    defaultValues: {
+      nome: usuario?.nome ?? "",
+      crp: usuario?.crp ?? "",
+      telefone: "(81) 99999-9999",
+      email: usuario?.email ?? "",
+      especialidade: "Psicologia clínica",
+    },
+  });
 
-  function salvarLocalmente(evento: FormEvent<HTMLFormElement>) {
-    evento.preventDefault();
+  function salvarLocalmente(_dados: PerfilFormData) {
     setAlteracoesSalvas(true);
   }
 
   return (
-    <form className="mt-6" onSubmit={salvarLocalmente}>
+    <form
+      className="mt-6"
+      onSubmit={handleSubmit(salvarLocalmente)}
+      onChange={() => setAlteracoesSalvas(false)}
+      noValidate
+    >
       <div className="grid gap-5 md:grid-cols-2">
         <div className="md:col-span-2">
           <label
@@ -54,13 +54,18 @@ export function FormularioPerfil() {
           </label>
           <input
             id="nome"
-            name="nome"
             type="text"
             autoComplete="name"
             className={classeCampo}
-            value={dados.nome}
-            onChange={(evento) => atualizarCampo("nome", evento.target.value)}
+            {...register("nome")}
+            aria-invalid={Boolean(errors.nome)}
+            aria-describedby={errors.nome ? "erro-nome" : undefined}
           />
+          {errors.nome && (
+            <p id="erro-nome" className="mt-1.5 text-sm text-red-700" role="alert">
+              {errors.nome.message}
+            </p>
+          )}
         </div>
 
         <div>
@@ -72,12 +77,17 @@ export function FormularioPerfil() {
           </label>
           <input
             id="crp"
-            name="crp"
             type="text"
             className={`${classeCampo} fonte-codigo`}
-            value={dados.crp}
-            onChange={(evento) => atualizarCampo("crp", evento.target.value)}
+            {...register("crp")}
+            aria-invalid={Boolean(errors.crp)}
+            aria-describedby={errors.crp ? "erro-crp" : undefined}
           />
+          {errors.crp && (
+            <p id="erro-crp" className="mt-1.5 text-sm text-red-700" role="alert">
+              {errors.crp.message}
+            </p>
+          )}
         </div>
 
         <div>
@@ -89,15 +99,22 @@ export function FormularioPerfil() {
           </label>
           <input
             id="telefone"
-            name="telefone"
             type="tel"
             autoComplete="tel"
             className={classeCampo}
-            value={dados.telefone}
-            onChange={(evento) =>
-              atualizarCampo("telefone", evento.target.value)
-            }
+            {...register("telefone")}
+            aria-invalid={Boolean(errors.telefone)}
+            aria-describedby={errors.telefone ? "erro-telefone" : undefined}
           />
+          {errors.telefone && (
+            <p
+              id="erro-telefone"
+              className="mt-1.5 text-sm text-red-700"
+              role="alert"
+            >
+              {errors.telefone.message}
+            </p>
+          )}
         </div>
 
         <div>
@@ -109,14 +126,18 @@ export function FormularioPerfil() {
           </label>
           <input
             id="email"
-            name="email"
             type="email"
             autoComplete="email"
             className={classeCampo}
-            value={dados.email}
-            onChange={(evento) => atualizarCampo("email", evento.target.value)}
-            aria-describedby="aviso-email"
+            {...register("email")}
+            aria-invalid={Boolean(errors.email)}
+            aria-describedby={errors.email ? "erro-email aviso-email" : "aviso-email"}
           />
+          {errors.email && (
+            <p id="erro-email" className="mt-1.5 text-sm text-red-700" role="alert">
+              {errors.email.message}
+            </p>
+          )}
           <p
             id="aviso-email"
             className="mt-2 text-xs leading-5 text-verde-acinzentado"
@@ -134,14 +155,23 @@ export function FormularioPerfil() {
           </label>
           <input
             id="especialidade"
-            name="especialidade"
             type="text"
             className={classeCampo}
-            value={dados.especialidade}
-            onChange={(evento) =>
-              atualizarCampo("especialidade", evento.target.value)
+            {...register("especialidade")}
+            aria-invalid={Boolean(errors.especialidade)}
+            aria-describedby={
+              errors.especialidade ? "erro-especialidade" : undefined
             }
           />
+          {errors.especialidade && (
+            <p
+              id="erro-especialidade"
+              className="mt-1.5 text-sm text-red-700"
+              role="alert"
+            >
+              {errors.especialidade.message}
+            </p>
+          )}
         </div>
       </div>
 

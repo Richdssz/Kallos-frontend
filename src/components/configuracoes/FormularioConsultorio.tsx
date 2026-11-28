@@ -1,40 +1,48 @@
 "use client";
 
-import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
+import { ChangeEvent, useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm } from "react-hook-form";
 import { ImagePlus, Save, Trash2 } from "lucide-react";
 import { KallosLogo } from "@/components/KallosLogo";
+import {
+  consultorioSchema,
+  type ConsultorioFormData,
+} from "@/schemas/configuracoes/configuracoesSchema";
 import { useConsultorioStore } from "@/store/painel/consultorioStore";
-
-interface DadosConsultorio {
-  razaoSocial: string;
-  endereco: string;
-  telefone: string;
-  valorPadraoSessao: string;
-}
-
-type CampoConsultorio = keyof DadosConsultorio;
 
 const classeCampo =
   "mt-2 w-full rounded-xl border border-salvia-claro bg-white px-3.5 py-2.5 text-sm text-verde-profundo outline-none transition-colors placeholder:text-verde-acinzentado/70 focus:border-verde-kallos focus:ring-2 focus:ring-verde-kallos/15";
+
+const TAMANHO_MAXIMO_LOGOTIPO = 2 * 1024 * 1024;
+const TIPOS_LOGOTIPO_PERMITIDOS = ["image/png", "image/jpeg", "image/webp"];
 
 export function FormularioConsultorio() {
   const valorPadraoSessao = useConsultorioStore(
     (state) => state.valorPadraoSessao,
   );
 
-  const [dados, setDados] = useState<DadosConsultorio>({
-    razaoSocial: "Kallos Psi Psicologia Ltda.",
-    endereco: "Rua das Acácias, 120 - Recife, PE",
-    telefone: "(81) 3333-4444",
-    valorPadraoSessao: String(valorPadraoSessao),
-  });
   const [alteracoesSalvas, setAlteracoesSalvas] = useState(false);
   const [arquivoLogotipo, setArquivoLogotipo] = useState<File | null>(null);
   const [previewLogotipo, setPreviewLogotipo] = useState<string | null>(null);
   const [erroLogotipo, setErroLogotipo] = useState("");
   const inputLogotipoRef = useRef<HTMLInputElement>(null);
   const previewUrlRef = useRef<string | null>(null);
+
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<ConsultorioFormData>({
+    resolver: zodResolver(consultorioSchema),
+    defaultValues: {
+      razaoSocial: "Kallos Psi Psicologia Ltda.",
+      endereco: "Rua das Acácias, 120 - Recife, PE",
+      telefone: "(81) 3333-4444",
+      valorPadraoSessao: String(valorPadraoSessao),
+    },
+  });
 
   useEffect(() => {
     return () => {
@@ -44,16 +52,7 @@ export function FormularioConsultorio() {
     };
   }, []);
 
-  function atualizarCampo(campo: CampoConsultorio, valor: string) {
-    setDados((dadosAtuais) => ({
-      ...dadosAtuais,
-      [campo]: valor,
-    }));
-    setAlteracoesSalvas(false);
-  }
-
-  function salvarLocalmente(evento: FormEvent<HTMLFormElement>) {
-    evento.preventDefault();
+  function salvarLocalmente(_dados: ConsultorioFormData) {
     setAlteracoesSalvas(true);
   }
 
@@ -70,8 +69,14 @@ export function FormularioConsultorio() {
 
     if (!arquivo) return;
 
-    if (!arquivo.type.startsWith("image/")) {
-      setErroLogotipo("Selecione um arquivo de imagem válido.");
+    if (!TIPOS_LOGOTIPO_PERMITIDOS.includes(arquivo.type)) {
+      setErroLogotipo("Use uma imagem PNG, JPG ou WebP.");
+      evento.target.value = "";
+      return;
+    }
+
+    if (arquivo.size > TAMANHO_MAXIMO_LOGOTIPO) {
+      setErroLogotipo("A imagem deve ter no máximo 2 MB.");
       evento.target.value = "";
       return;
     }
@@ -98,7 +103,12 @@ export function FormularioConsultorio() {
   }
 
   return (
-    <form className="mt-6" onSubmit={salvarLocalmente}>
+    <form
+      className="mt-6"
+      onSubmit={handleSubmit(salvarLocalmente)}
+      onChange={() => setAlteracoesSalvas(false)}
+      noValidate
+    >
       <div className="grid gap-5 md:grid-cols-2">
         <div className="md:col-span-2">
           <label
@@ -109,15 +119,24 @@ export function FormularioConsultorio() {
           </label>
           <input
             id="razao-social"
-            name="razaoSocial"
             type="text"
             autoComplete="organization"
             className={classeCampo}
-            value={dados.razaoSocial}
-            onChange={(evento) =>
-              atualizarCampo("razaoSocial", evento.target.value)
+            {...register("razaoSocial")}
+            aria-invalid={Boolean(errors.razaoSocial)}
+            aria-describedby={
+              errors.razaoSocial ? "erro-razao-social" : undefined
             }
           />
+          {errors.razaoSocial && (
+            <p
+              id="erro-razao-social"
+              className="mt-1.5 text-sm text-red-700"
+              role="alert"
+            >
+              {errors.razaoSocial.message}
+            </p>
+          )}
         </div>
 
         <div className="md:col-span-2">
@@ -129,15 +148,22 @@ export function FormularioConsultorio() {
           </label>
           <input
             id="endereco"
-            name="endereco"
             type="text"
             autoComplete="street-address"
             className={classeCampo}
-            value={dados.endereco}
-            onChange={(evento) =>
-              atualizarCampo("endereco", evento.target.value)
-            }
+            {...register("endereco")}
+            aria-invalid={Boolean(errors.endereco)}
+            aria-describedby={errors.endereco ? "erro-endereco" : undefined}
           />
+          {errors.endereco && (
+            <p
+              id="erro-endereco"
+              className="mt-1.5 text-sm text-red-700"
+              role="alert"
+            >
+              {errors.endereco.message}
+            </p>
+          )}
         </div>
 
         <div>
@@ -149,15 +175,22 @@ export function FormularioConsultorio() {
           </label>
           <input
             id="telefone-consultorio"
-            name="telefone"
             type="tel"
             autoComplete="tel"
             className={classeCampo}
-            value={dados.telefone}
-            onChange={(evento) =>
-              atualizarCampo("telefone", evento.target.value)
-            }
+            {...register("telefone")}
+            aria-invalid={Boolean(errors.telefone)}
+            aria-describedby={errors.telefone ? "erro-telefone-consultorio" : undefined}
           />
+          {errors.telefone && (
+            <p
+              id="erro-telefone-consultorio"
+              className="mt-1.5 text-sm text-red-700"
+              role="alert"
+            >
+              {errors.telefone.message}
+            </p>
+          )}
         </div>
 
         <div>
@@ -176,19 +209,28 @@ export function FormularioConsultorio() {
             </span>
             <input
               id="valor-padrao-sessao"
-              name="valorPadraoSessao"
               type="number"
               min="0"
               step="0.01"
               inputMode="decimal"
               className={`${classeCampo} pl-11 fonte-codigo`}
-              value={dados.valorPadraoSessao}
-              onChange={(evento) =>
-                atualizarCampo("valorPadraoSessao", evento.target.value)
-              }
+              {...register("valorPadraoSessao")}
+              aria-invalid={Boolean(errors.valorPadraoSessao)}
               aria-label="Valor padrão da sessão em reais"
+              aria-describedby={
+                errors.valorPadraoSessao ? "erro-valor-sessao" : undefined
+              }
             />
           </div>
+          {errors.valorPadraoSessao && (
+            <p
+              id="erro-valor-sessao"
+              className="mt-1.5 text-sm text-red-700"
+              role="alert"
+            >
+              {errors.valorPadraoSessao.message}
+            </p>
+          )}
         </div>
       </div>
 
