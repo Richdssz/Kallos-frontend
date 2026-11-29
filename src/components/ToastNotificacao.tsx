@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { NotificacaoUI, useUiStore } from "@/store/uiStore";
 import { CheckCircle2, AlertCircle, AlertTriangle, X } from "lucide-react";
 
@@ -18,19 +18,19 @@ export function ToastNotificacao() {
   const timerFecharRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const timerLimparRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  function limparTimers() {
+  const limparTimers = useCallback(() => {
     if (timerFecharRef.current) clearTimeout(timerFecharRef.current);
     if (timerLimparRef.current) clearTimeout(timerLimparRef.current);
-  }
+  }, []);
 
-  function fecharComAnimacao() {
+  const fecharComAnimacao = useCallback(() => {
     limparTimers();
     setVisivel(false);
     timerLimparRef.current = setTimeout(() => {
       setNotificacaoAtual(null);
       limparNotificacao();
     }, DURACAO_SAIDA_MS);
-  }
+  }, [limparNotificacao, limparTimers]);
 
   useEffect(() => {
     if (!notificacao) {
@@ -53,7 +53,7 @@ export function ToastNotificacao() {
       cancelAnimationFrame(frame);
       limparTimers();
     };
-  }, [notificacao]);
+  }, [fecharComAnimacao, limparTimers, notificacao]);
 
   if (!notificacaoAtual) return null;
 

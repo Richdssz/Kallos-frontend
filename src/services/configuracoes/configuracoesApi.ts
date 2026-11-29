@@ -1,6 +1,5 @@
 import { fetchApi } from "@/services/api";
 import type {
-  AtualizarConsultorioDTO,
   AtualizarConsultorioPayload,
   AtualizarPerfilDTO,
   ConsultorioDTO,
