@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Search, X } from "lucide-react";
-import { CATALOGO_CID } from "@/mocks/prontuario/prontuario.mock";
+import { buscarCatalogoCid } from "@/services/prontuario/prontuarioService";
 
 interface ModalBuscaCidProps {
   aberto: boolean;
@@ -17,11 +18,13 @@ export function ModalBuscaCid({
 }: ModalBuscaCidProps) {
   const [busca, setBusca] = useState("");
 
-  if (!aberto) return null;
+  const { data: listaCid = [], isLoading } = useQuery({
+    queryKey: ["cid", busca],
+    queryFn: () => buscarCatalogoCid(busca),
+    enabled: aberto,
+  });
 
-  const cidsFiltrados = CATALOGO_CID.filter((item) =>
-    item.toLowerCase().includes(busca.toLowerCase()),
-  );
+  if (!aberto) return null;
 
   return (
     <div
@@ -58,22 +61,32 @@ export function ModalBuscaCid({
         </div>
 
         <div className="mt-3 max-h-60 space-y-1.5 overflow-y-auto">
-          {cidsFiltrados.map((item) => (
-            <button
-              key={item}
-              type="button"
-              onClick={() => {
-                onSelecionarCid(item);
-                onFechar();
-              }}
-              className="fonte-codigo flex w-full items-center justify-between rounded-xl border border-salvia-claro/80 px-3 py-2 text-left text-xs text-verde-profundo hover:bg-salvia-claro/40 transition-colors cursor-pointer"
-            >
-              <span>{item}</span>
-              <span className="font-sans text-[11px] font-medium text-verde-kallos">
-                Selecionar
-              </span>
-            </button>
-          ))}
+          {isLoading ? (
+            <p className="py-4 text-center text-xs text-verde-acinzentado">
+              Carregando códigos CID...
+            </p>
+          ) : listaCid.length === 0 ? (
+            <p className="py-4 text-center text-xs text-verde-acinzentado">
+              Nenhum código encontrado para "{busca}".
+            </p>
+          ) : (
+            listaCid.map((item) => (
+              <button
+                key={item}
+                type="button"
+                onClick={() => {
+                  onSelecionarCid(item);
+                  onFechar();
+                }}
+                className="fonte-codigo flex w-full items-center justify-between rounded-xl border border-salvia-claro/80 px-3 py-2 text-left text-xs text-verde-profundo hover:bg-salvia-claro/40 transition-colors cursor-pointer"
+              >
+                <span>{item}</span>
+                <span className="font-sans text-[11px] font-medium text-verde-kallos">
+                  Selecionar
+                </span>
+              </button>
+            ))
+          )}
         </div>
       </div>
     </div>
