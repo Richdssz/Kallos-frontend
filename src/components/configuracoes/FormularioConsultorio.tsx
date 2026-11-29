@@ -7,26 +7,21 @@ import { useForm } from "react-hook-form";
 import { ImagePlus, Loader2, Save, Trash2 } from "lucide-react";
 import { KallosLogo } from "@/components/KallosLogo";
 import {
+  useAtualizarConsultorio,
+  useConsultorio,
+} from "@/hooks/configuracoes/useConfiguracoes";
+import {
   consultorioSchema,
   type ConsultorioFormData,
 } from "@/schemas/configuracoes/configuracoesSchema";
+import { ApiError } from "@/services/api";
 import { useConsultorioStore } from "@/store/painel/consultorioStore";
-import { useUiStore } from "@/store/uiStore";
 
 const classeCampo =
   "mt-2 w-full rounded-xl border border-salvia-claro bg-white px-3.5 py-2.5 text-sm text-verde-profundo outline-none transition-colors placeholder:text-verde-acinzentado/70 focus:border-verde-kallos focus:ring-2 focus:ring-verde-kallos/15";
 
 const TAMANHO_MAXIMO_LOGOTIPO = 2 * 1024 * 1024;
 const TIPOS_LOGOTIPO_PERMITIDOS = ["image/png", "image/jpeg", "image/webp"];
-
-function lerArquivoComoDataUrl(arquivo: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const leitor = new FileReader();
-    leitor.onload = () => resolve(String(leitor.result));
-    leitor.onerror = () => reject(new Error("Não foi possível ler o logotipo."));
-    leitor.readAsDataURL(arquivo);
-  });
-}
 
 export function FormularioConsultorio() {
   const razaoSocial = useConsultorioStore((state) => state.razaoSocial);
@@ -36,13 +31,10 @@ export function FormularioConsultorio() {
     (state) => state.valorPadraoSessao,
   );
   const logoUrl = useConsultorioStore((state) => state.logoUrl);
-  const atualizarConsultorio = useConsultorioStore(
-    (state) => state.atualizarConsultorio,
-  );
-  const mostrarNotificacao = useUiStore((state) => state.mostrarNotificacao);
+  const consultaConsultorio = useConsultorio();
+  const atualizarConsultorio = useAtualizarConsultorio();
 
   const [alteracoesSalvas, setAlteracoesSalvas] = useState(false);
-  const [salvando, setSalvando] = useState(false);
   const [erroEnvio, setErroEnvio] = useState("");
   const [arquivoLogotipo, setArquivoLogotipo] = useState<File | null>(null);
   const [previewLogotipo, setPreviewLogotipo] = useState<string | null>(logoUrl);
@@ -54,6 +46,8 @@ export function FormularioConsultorio() {
   const {
     register,
     handleSubmit,
+    reset,
+    setError,
     formState: { errors },
   } = useForm<ConsultorioFormData>({
     resolver: zodResolver(consultorioSchema),
@@ -66,6 +60,20 @@ export function FormularioConsultorio() {
   });
 
   useEffect(() => {
+    if (consultaConsultorio.data) {
+      reset({
+        razaoSocial: consultaConsultorio.data.razaoSocial,
+        endereco: consultaConsultorio.data.endereco,
+        telefone: consultaConsultorio.data.telefone,
+        valorPadraoSessao: String(
+          consultaConsultorio.data.valorPadraoSessao,
+        ),
+      });
+      setPreviewLogotipo(consultaConsultorio.data.logoUrl);
+    }
+  }, [consultaConsultorio.data, reset]);
+
+  useEffect(() => {
     return () => {
       if (previewUrlRef.current) {
         URL.revokeObjectURL(previewUrlRef.current);
@@ -73,35 +81,72 @@ export function FormularioConsultorio() {
     };
   }, []);
 
-  async function salvarLocalmente(dados: ConsultorioFormData) {
-    setSalvando(true);
+  async function salvarConsultorio(dados: ConsultorioFormData) {
     setErroEnvio("");
 
     try {
-      await new Promise((resolve) => setTimeout(resolve, 500));
-      const novoLogoUrl = arquivoLogotipo
-        ? await lerArquivoComoDataUrl(arquivoLogotipo)
-        : logotipoRemovido
-          ? null
-          : undefined;
-
-      atualizarConsultorio({
-        razaoSocial: dados.razaoSocial,
-        endereco: dados.endereco,
-        telefone: dados.telefone,
-        valorPadraoSessao: Number(dados.valorPadraoSessao),
-        logoUrl: novoLogoUrl,
+      await atualizarConsultorio.mutateAsync({
+        dados: {
+          razaoSocial: dados.razaoSocial,
+          endereco: dados.endereco,
+          telefone: dados.telefone,
+          valorPadraoSessao: Number(dados.valorPadraoSessao),
+        },
+        logotipo: arquivoLogotipo,
+        removerLogotipo: logotipoRemovido,
       });
       setLogotipoRemovido(false);
       setAlteracoesSalvas(true);
-      mostrarNotificacao("sucesso", "Dados do consultório atualizados.");
-    } catch {
-      setErroEnvio("Não foi possível salvar o consultório. Tente novamente.");
-      mostrarNotificacao("erro", "Não foi possível salvar o consultório.");
-    } finally {
-      setSalvando(false);
+    } catch (erro) {
+      if (erro instanceof ApiError && erro.campos) {
+        for (const campoErro of erro.campos) {
+          if (campoErro.campo in consultorioSchema.shape) {
+            setError(campoErro.campo as keyof ConsultorioFormData, {
+              message: campoErro.mensagem,
+            });
+          }
+        }
+      }
+      setErroEnvio(
+        erro instanceof Error
+          ? erro.message
+          : "Não foi possível salvar o consultório. Tente novamente.",
+      );
     }
   }
+
+  if (consultaConsultorio.isPending) {
+    return (
+      <div className="mt-6 space-y-4" aria-label="Carregando consultório">
+        <div className="h-11 animate-pulse rounded-xl bg-salvia-claro" />
+        <div className="h-11 animate-pulse rounded-xl bg-salvia-claro" />
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="h-11 animate-pulse rounded-xl bg-salvia-claro" />
+          <div className="h-11 animate-pulse rounded-xl bg-salvia-claro" />
+        </div>
+      </div>
+    );
+  }
+
+  if (consultaConsultorio.isError) {
+    return (
+      <div
+        className="mt-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800"
+        role="alert"
+      >
+        <p>Não foi possível carregar os dados do consultório.</p>
+        <button
+          type="button"
+          onClick={() => consultaConsultorio.refetch()}
+          className="mt-3 font-semibold underline underline-offset-4"
+        >
+          Tentar novamente
+        </button>
+      </div>
+    );
+  }
+
+  const salvando = atualizarConsultorio.isPending;
 
   function liberarPreviewAtual() {
     if (previewUrlRef.current) {
@@ -154,7 +199,7 @@ export function FormularioConsultorio() {
   return (
     <form
       className="mt-6"
-      onSubmit={handleSubmit(salvarLocalmente)}
+      onSubmit={handleSubmit(salvarConsultorio)}
       onChange={() => {
         setAlteracoesSalvas(false);
         setErroEnvio("");

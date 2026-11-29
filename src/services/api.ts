@@ -41,7 +41,9 @@ export async function fetchApi<T>(
   const { token, timeoutMs = 1500, headers, ...rest } = options;
 
   const requestHeaders = new Headers(headers);
-  if (!requestHeaders.has("Content-Type") && rest.body) {
+  const corpoEhFormData =
+    typeof FormData !== "undefined" && rest.body instanceof FormData;
+  if (!requestHeaders.has("Content-Type") && rest.body && !corpoEhFormData) {
     requestHeaders.set("Content-Type", "application/json");
   }
 

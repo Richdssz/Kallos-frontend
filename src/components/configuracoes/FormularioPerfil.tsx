@@ -1,31 +1,37 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { Loader2, Save } from "lucide-react";
+import {
+  useAtualizarPerfil,
+  usePerfilProfissional,
+} from "@/hooks/configuracoes/useConfiguracoes";
+import { ApiError } from "@/services/api";
 import {
   perfilSchema,
   type PerfilFormData,
 } from "@/schemas/configuracoes/configuracoesSchema";
 import { useAuthStore } from "@/store/painel/authStore";
-import { useUiStore } from "@/store/uiStore";
 
 const classeCampo =
   "mt-2 w-full rounded-xl border border-salvia-claro bg-white px-3.5 py-2.5 text-sm text-verde-profundo outline-none transition-colors placeholder:text-verde-acinzentado/70 focus:border-verde-kallos focus:ring-2 focus:ring-verde-kallos/15";
 
 export function FormularioPerfil() {
   const usuario = useAuthStore((state) => state.usuario);
-  const atualizarUsuario = useAuthStore((state) => state.atualizarUsuario);
-  const mostrarNotificacao = useUiStore((state) => state.mostrarNotificacao);
+  const psicologoId = usuario?.id ?? "";
+  const consultaPerfil = usePerfilProfissional(psicologoId);
+  const atualizarPerfil = useAtualizarPerfil(psicologoId);
 
   const [alteracoesSalvas, setAlteracoesSalvas] = useState(false);
-  const [salvando, setSalvando] = useState(false);
   const [erroEnvio, setErroEnvio] = useState("");
 
   const {
     register,
     handleSubmit,
+    reset,
+    setError,
     formState: { errors },
   } = useForm<PerfilFormData>({
     resolver: zodResolver(perfilSchema),
@@ -38,27 +44,78 @@ export function FormularioPerfil() {
     },
   });
 
-  async function salvarLocalmente(dados: PerfilFormData) {
-    setSalvando(true);
+  useEffect(() => {
+    if (consultaPerfil.data) {
+      reset({
+        nome: consultaPerfil.data.nome,
+        crp: consultaPerfil.data.crp,
+        telefone: consultaPerfil.data.telefone,
+        email: consultaPerfil.data.email,
+        especialidade: consultaPerfil.data.especialidade,
+      });
+    }
+  }, [consultaPerfil.data, reset]);
+
+  async function salvarPerfil(dados: PerfilFormData) {
     setErroEnvio("");
 
     try {
-      await new Promise((resolve) => setTimeout(resolve, 500));
-      atualizarUsuario(dados);
+      await atualizarPerfil.mutateAsync(dados);
       setAlteracoesSalvas(true);
-      mostrarNotificacao("sucesso", "Perfil profissional atualizado.");
-    } catch {
-      setErroEnvio("Não foi possível salvar o perfil. Tente novamente.");
-      mostrarNotificacao("erro", "Não foi possível salvar o perfil.");
-    } finally {
-      setSalvando(false);
+    } catch (erro) {
+      if (erro instanceof ApiError && erro.campos) {
+        for (const campoErro of erro.campos) {
+          if (campoErro.campo in perfilSchema.shape) {
+            setError(campoErro.campo as keyof PerfilFormData, {
+              message: campoErro.mensagem,
+            });
+          }
+        }
+      }
+      setErroEnvio(
+        erro instanceof Error
+          ? erro.message
+          : "Não foi possível salvar o perfil. Tente novamente.",
+      );
     }
   }
+
+  if (consultaPerfil.isPending) {
+    return (
+      <div className="mt-6 space-y-4" aria-label="Carregando perfil">
+        <div className="h-11 animate-pulse rounded-xl bg-salvia-claro" />
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="h-11 animate-pulse rounded-xl bg-salvia-claro" />
+          <div className="h-11 animate-pulse rounded-xl bg-salvia-claro" />
+        </div>
+      </div>
+    );
+  }
+
+  if (consultaPerfil.isError) {
+    return (
+      <div
+        className="mt-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800"
+        role="alert"
+      >
+        <p>Não foi possível carregar o perfil profissional.</p>
+        <button
+          type="button"
+          onClick={() => consultaPerfil.refetch()}
+          className="mt-3 font-semibold underline underline-offset-4"
+        >
+          Tentar novamente
+        </button>
+      </div>
+    );
+  }
+
+  const salvando = atualizarPerfil.isPending;
 
   return (
     <form
       className="mt-6"
-      onSubmit={handleSubmit(salvarLocalmente)}
+      onSubmit={handleSubmit(salvarPerfil)}
       onChange={() => {
         setAlteracoesSalvas(false);
         setErroEnvio("");
