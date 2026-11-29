@@ -74,6 +74,7 @@ export function Sidebar({ rotaAtiva, onNavegar, onSair }: SidebarProps) {
   }, [menuMobileAberto, setMenuMobileAberto]);
 
   const iniciais = usuario ? obterIniciais(usuario.nome) : "RP";
+  const administrador = perfil === "administrador";
   const subtituloUsuario =
     perfil === "administrador"
       ? "Perfil Administrador"
@@ -148,7 +149,8 @@ export function Sidebar({ rotaAtiva, onNavegar, onSair }: SidebarProps) {
         aria-label="Navegação principal"
         className="flex-1 space-y-6 overflow-y-auto px-3 py-5"
       >
-        <div>
+        {!administrador && (
+          <div>
           {!modoRecolhido && (
             <p className="mb-2 px-3 text-[11px] font-medium tracking-wider text-[#ACBFA9] uppercase">
               Consultório
@@ -194,7 +196,8 @@ export function Sidebar({ rotaAtiva, onNavegar, onSair }: SidebarProps) {
               );
             })}
           </ul>
-        </div>
+          </div>
+        )}
 
         <div>
           {!modoRecolhido && (
