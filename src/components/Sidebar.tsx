@@ -56,6 +56,7 @@ export function Sidebar({ rotaAtiva, onNavegar, onSair }: SidebarProps) {
   const perfil = useAuthStore((s) => s.perfil);
   const consultorioNome = useConsultorioStore((s) => s.nome);
   const consultorioSubtitulo = useConsultorioStore((s) => s.subtitulo);
+  const consultorioLogoUrl = useConsultorioStore((s) => s.logoUrl);
   const menuRecolhido = useUIStore((s) => s.menuRecolhido);
   const menuMobileAberto = useUIStore((s) => s.menuMobileAberto);
   const alternarMenuRecolhido = useUIStore((s) => s.alternarMenuRecolhido);
@@ -73,6 +74,7 @@ export function Sidebar({ rotaAtiva, onNavegar, onSair }: SidebarProps) {
   }, [menuMobileAberto, setMenuMobileAberto]);
 
   const iniciais = usuario ? obterIniciais(usuario.nome) : "RP";
+  const administrador = perfil === "administrador";
   const subtituloUsuario =
     perfil === "administrador"
       ? "Perfil Administrador"
@@ -87,11 +89,12 @@ export function Sidebar({ rotaAtiva, onNavegar, onSair }: SidebarProps) {
       >
         <div className="flex items-center gap-3 overflow-hidden">
           <Image
-            src="/kallos-k-mono-branco.svg"
+            src={consultorioLogoUrl ?? "/kallos-k-mono-branco.svg"}
             alt="Logo Kallos"
             width={36}
             height={36}
             className="h-9 w-9 shrink-0 object-contain"
+            unoptimized={Boolean(consultorioLogoUrl)}
             priority
           />
           {!modoRecolhido && (
@@ -146,7 +149,8 @@ export function Sidebar({ rotaAtiva, onNavegar, onSair }: SidebarProps) {
         aria-label="Navegação principal"
         className="flex-1 space-y-6 overflow-y-auto px-3 py-5"
       >
-        <div>
+        {!administrador && (
+          <div>
           {!modoRecolhido && (
             <p className="mb-2 px-3 text-[11px] font-medium tracking-wider text-[#ACBFA9] uppercase">
               Consultório
@@ -192,7 +196,8 @@ export function Sidebar({ rotaAtiva, onNavegar, onSair }: SidebarProps) {
               );
             })}
           </ul>
-        </div>
+          </div>
+        )}
 
         <div>
           {!modoRecolhido && (

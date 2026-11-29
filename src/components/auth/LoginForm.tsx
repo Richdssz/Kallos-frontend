@@ -12,12 +12,17 @@ import {
   EnvelopeSimple,
 } from "@phosphor-icons/react";
 import { useAuthStore } from "@/store/auth/authStore";
-import { supabase } from "@/services/supabaseClient";
+import { useAuthStore as usePainelAuthStore } from "@/store/painel/authStore";
+import {
+  USAR_LOGIN_MOCK,
+  validarContaTeste,
+} from "@/services/auth/loginMock";
 
 function LoginContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const login = useAuthStore((state) => state.login);
+  const definirPerfil = usePainelAuthStore((state) => state.definirPerfil);
 
   const rotaAnterior = searchParams.get("next");
 
@@ -30,6 +35,20 @@ function LoginContent() {
     senha: "",
   });
   const [carregando, setCarregando] = useState(false);
+
+  function registrarSessao(
+    perfil?: "psicologo" | "administrador",
+    tempoExpiracao = 28800,
+  ) {
+    const secure =
+      window.location.protocol === "https:" ? "; Secure" : "";
+
+    document.cookie = `kallos-auth=true; Path=/; SameSite=Lax; Max-Age=${tempoExpiracao}${secure}`;
+
+    if (perfil) {
+      document.cookie = `kallos-perfil=${perfil}; Path=/; SameSite=Lax; Max-Age=${tempoExpiracao}${secure}`;
+    }
+  }
 
   function obterDestinoSeguro(destino: string | null) {
     if (!destino) return "/painel";
@@ -84,6 +103,31 @@ function LoginContent() {
     setCarregando(true);
 
     try {
+      if (USAR_LOGIN_MOCK) {
+        const conta = validarContaTeste(email, senha);
+
+        if (!conta) {
+          setErro("Use uma das contas de teste informadas abaixo.");
+          return;
+        }
+
+        registrarSessao(conta.perfil);
+        login(conta.email);
+        definirPerfil(conta.perfil);
+
+        const destino = obterDestinoSeguro(rotaAnterior);
+        router.replace(destino);
+        router.refresh();
+        return;
+      }
+
+      const { supabase } = await import("@/services/supabaseClient");
+
+      if (!supabase) {
+        setErro("A configuração do Supabase não foi encontrada.");
+        return;
+      }
+
       const { data, error } = await supabase.auth.signInWithPassword({
         email: email.trim(),
         password: senha,
@@ -96,12 +140,8 @@ function LoginContent() {
 
       const token = data.session.access_token;
       const tempoExpiracao = data.session.expires_in ?? 3600;
-      const secure =
-        window.location.protocol === "https:" ? "; Secure" : "";
-
-      document.cookie = `kallos-auth=true; Path=/; SameSite=Lax; Max-Age=${tempoExpiracao}${secure}`;
-
-      document.cookie = `kallos-token=${encodeURIComponent(token)}; Path=/; SameSite=Lax; Max-Age=${tempoExpiracao}${secure}`;
+      registrarSessao(undefined, tempoExpiracao);
+      document.cookie = `kallos-token=${encodeURIComponent(token)}; Path=/; SameSite=Lax; Max-Age=${tempoExpiracao}${window.location.protocol === "https:" ? "; Secure" : ""}`;
 
       login(email.trim());
 

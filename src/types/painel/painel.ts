@@ -26,7 +26,9 @@ export interface UsuarioAutenticado {
   id: string;
   nome: string;
   crp: string;
+  telefone: string;
   email: string;
+  especialidade: string;
 }
 
 export interface IndicadoresPsicologo {

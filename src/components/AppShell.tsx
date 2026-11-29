@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { Sidebar } from "@/components/Sidebar";
@@ -25,8 +26,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient();
 
   const encerrarSessaoPainel = usePainelAuthStore((s) => s.encerrarSessao);
+  const definirPerfilPainel = usePainelAuthStore((s) => s.definirPerfil);
   const logoutSessao = useSessionAuthStore((s) => s.logout);
   const limparNotificacao = useUIStore((s) => s.limparNotificacao);
+
+  useEffect(() => {
+    const perfilCookie = document.cookie
+      .split("; ")
+      .find((item) => item.startsWith("kallos-perfil="))
+      ?.split("=")[1];
+
+    if (perfilCookie === "psicologo" || perfilCookie === "administrador") {
+      definirPerfilPainel(perfilCookie);
+    }
+  }, [definirPerfilPainel]);
 
   if (ROTAS_PUBLICAS.some((rota) => pathname.startsWith(rota))) {
     return <>{children}</>;
@@ -46,6 +59,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     encerrarSessaoPainel();
     logoutSessao();
     document.cookie = "kallos-auth=; Path=/; Max-Age=0; SameSite=Lax";
+    document.cookie = "kallos-token=; Path=/; Max-Age=0; SameSite=Lax";
+    document.cookie = "kallos-perfil=; Path=/; Max-Age=0; SameSite=Lax";
     router.replace("/login");
   };
 

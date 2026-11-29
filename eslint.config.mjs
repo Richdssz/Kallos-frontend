@@ -1,4 +1,3 @@
-
 import { defineConfig, globalIgnores } from "eslint/config";
 import { FlatCompat } from "@eslint/eslintrc";
 import path from "node:path";
