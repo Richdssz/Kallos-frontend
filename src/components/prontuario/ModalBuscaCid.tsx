@@ -1,22 +1,35 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Search, X } from "lucide-react";
 import { buscarCatalogoCid } from "@/services/prontuario/prontuarioService";
 
 interface ModalBuscaCidProps {
   aberto: boolean;
+  alvo: "principal" | "secundario";
+  onTrocarAlvo: (alvo: "principal" | "secundario") => void;
   onFechar: () => void;
   onSelecionarCid: (cid: string) => void;
 }
 
 export function ModalBuscaCid({
   aberto,
+  alvo,
+  onTrocarAlvo,
   onFechar,
   onSelecionarCid,
 }: ModalBuscaCidProps) {
   const [busca, setBusca] = useState("");
+
+  useEffect(() => {
+    if (!aberto) return;
+    function aoPressionarTecla(e: KeyboardEvent) {
+      if (e.key === "Escape") onFechar();
+    }
+    window.addEventListener("keydown", aoPressionarTecla);
+    return () => window.removeEventListener("keydown", aoPressionarTecla);
+  }, [aberto, onFechar]);
 
   const { data: listaCid = [], isLoading } = useQuery({
     queryKey: ["cid", busca],
@@ -28,6 +41,9 @@ export function ModalBuscaCid({
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Catálogo CID-10"
       className="fixed inset-0 z-50 flex items-center justify-center bg-verde-profundo/40 p-4 backdrop-blur-[1px]"
       onClick={onFechar}
     >
@@ -49,10 +65,37 @@ export function ModalBuscaCid({
           </button>
         </div>
 
+        <div className="mt-3 flex items-center gap-2 text-xs">
+          <span className="text-verde-acinzentado">Aplicar em:</span>
+          <button
+            type="button"
+            onClick={() => onTrocarAlvo("principal")}
+            className={`rounded-lg px-2.5 py-1 font-medium transition-colors cursor-pointer ${
+              alvo === "principal"
+                ? "bg-verde-kallos text-white"
+                : "border border-salvia-claro text-verde-profundo hover:bg-salvia-claro/40"
+            }`}
+          >
+            CID principal
+          </button>
+          <button
+            type="button"
+            onClick={() => onTrocarAlvo("secundario")}
+            className={`rounded-lg px-2.5 py-1 font-medium transition-colors cursor-pointer ${
+              alvo === "secundario"
+                ? "bg-verde-kallos text-white"
+                : "border border-salvia-claro text-verde-profundo hover:bg-salvia-claro/40"
+            }`}
+          >
+            CID secundário
+          </button>
+        </div>
+
         <div className="relative mt-3">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-verde-acinzentado" />
           <input
             type="text"
+            autoFocus
             value={busca}
             onChange={(e) => setBusca(e.target.value)}
             placeholder="Buscar por código ou descrição (ex: F41.1)"
@@ -67,7 +110,7 @@ export function ModalBuscaCid({
             </p>
           ) : listaCid.length === 0 ? (
             <p className="py-4 text-center text-xs text-verde-acinzentado">
-              Nenhum código encontrado para "{busca}".
+              Nenhum código encontrado para &quot;{busca}&quot;.
             </p>
           ) : (
             listaCid.map((item) => (
