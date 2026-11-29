@@ -38,7 +38,7 @@ export async function fetchApi<T>(
   endpoint: string,
   options: FetchApiOptions = {}
 ): Promise<T> {
-  const { token, timeoutMs = 1500, headers, ...rest } = options;
+  const { token, timeoutMs = 10000, headers, ...rest } = options;
 
   const requestHeaders = new Headers(headers);
   if (!requestHeaders.has("Content-Type") && rest.body) {
