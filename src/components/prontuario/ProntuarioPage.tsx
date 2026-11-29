@@ -2,9 +2,21 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  AlertCircle,
+  ChevronDown,
+  Lock,
+  ScanFace,
+  ShieldAlert,
+} from "lucide-react";
 import { useUiStore } from "@/store/uiStore";
-import { ChevronDown, Lock, ScanFace, ShieldAlert } from "lucide-react";
 import { PACIENTES_PRONTUARIO } from "@/mocks/prontuario/prontuario.mock";
+import {
+  atualizarProntuario,
+  buscarProntuario,
+  registrarEvolucao,
+} from "@/services/prontuario/prontuarioService";
 import { ProntuarioAbasCard } from "./ProntuarioAbasCard";
 import { ClassificacaoCidCard } from "./ClassificacaoCidCard";
 import { ModalBuscaCid } from "./ModalBuscaCid";
@@ -17,59 +29,74 @@ export function ProntuarioPage({
   pacienteIdInicial = "",
 }: ProntuarioPageProps) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const mostrarNotificacao = useUiStore((s) => s.mostrarNotificacao);
 
-  // Estados principais da tela
   const [pacienteId, setPacienteId] = useState(pacienteIdInicial);
-  const [abaAtiva, setAbaAtiva] = useState<
-    "anamnese" | "observacoes" | "evolucoes"
-  >("anamnese");
   const [acessoNegado, setAcessoNegado] = useState(false);
   const [modalCidAberto, setModalCidAberto] = useState(false);
 
-  // Estados dos dados editáveis do prontuário
   const [anamnese, setAnamnese] = useState("");
   const [observacoes, setObservacoes] = useState("");
   const [cidPrincipal, setCidPrincipal] = useState("");
   const [cidSecundario, setCidSecundario] = useState("");
-  const [evolucoes, setEvolucoes] = useState(PACIENTES_PRONTUARIO[0].evolucoes);
 
-  const pacienteAtual = PACIENTES_PRONTUARIO.find((p) => p.id === pacienteId);
+  const {
+    data: pacienteAtual,
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery({
+    queryKey: ["prontuario", pacienteId],
+    queryFn: () => buscarProntuario(pacienteId),
+    enabled: Boolean(pacienteId) && !acessoNegado,
+  });
 
-  // Carrega os dados do paciente selecionado nos campos
   useEffect(() => {
-    if (pacienteAtual) {
-      setAnamnese(pacienteAtual.anamnese);
-      setObservacoes(pacienteAtual.observacoes);
-      setCidPrincipal(pacienteAtual.cidPrincipal);
-      setCidSecundario(pacienteAtual.cidSecundario);
-      setEvolucoes(pacienteAtual.evolucoes);
-    }
+    if (!pacienteAtual) return;
+    setAnamnese(pacienteAtual.anamnese);
+    setObservacoes(pacienteAtual.observacoes);
+    setCidPrincipal(pacienteAtual.cidPrincipal);
+    setCidSecundario(pacienteAtual.cidSecundario);
   }, [pacienteAtual]);
 
-  // Seleciona o paciente e atualiza a rota (RF-F20)
+  const salvarMutation = useMutation({
+    mutationFn: () =>
+      atualizarProntuario(pacienteId, {
+        anamnese,
+        observacoes,
+        cidPrincipal,
+        cidSecundario,
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["prontuario", pacienteId] });
+      mostrarNotificacao("sucesso", "Registro clínico salvo com sucesso!");
+    },
+    onError: () => {
+      mostrarNotificacao("erro", "Não foi possível salvar o registro clínico.");
+    },
+  });
+
+  const evolucaoMutation = useMutation({
+    mutationFn: (resumo: string) => registrarEvolucao(pacienteId, resumo),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["prontuario", pacienteId] });
+      mostrarNotificacao("sucesso", "Evolução clínica registrada no histórico.");
+    },
+    onError: () => {
+      mostrarNotificacao("erro", "Erro ao registrar evolução clínica.");
+    },
+  });
+
   function selecionarPaciente(novoId: string) {
     setAcessoNegado(false);
     setPacienteId(novoId);
     router.push(novoId ? `/prontuario/${novoId}` : "/prontuario");
   }
 
-  // Adiciona uma evolução clínica à lista (RF-F23)
-  function adicionarEvolucao(resumo: string) {
-    const novoItem = {
-      id: String(Date.now()),
-      data: "Hoje",
-      sessao: "Sessão concluída · Registro clínico",
-      resumo,
-    };
-    setEvolucoes([novoItem, ...evolucoes]);
-    mostrarNotificacao("sucesso", "Evolução clínica registrada no histórico.");
-  }
-
   return (
     <div className="min-h-screen bg-creme text-verde-profundo">
       <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-        {/* Cabeçalho da página */}
         <header className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-verde-acinzentado">
@@ -83,7 +110,6 @@ export function ProntuarioPage({
             </p>
           </div>
 
-          {/* Seletor de paciente + botão de simular acesso 403 */}
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="relative">
               <select
@@ -117,7 +143,6 @@ export function ProntuarioPage({
           </div>
         </header>
 
-        {/* ESTADO 1: Acesso negado (RF-F25) */}
         {acessoNegado ? (
           <section className="flex flex-col items-center justify-center rounded-2xl border border-red-200 bg-white px-6 py-16 text-center shadow-xs">
             <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-red-50 text-red-700">
@@ -138,8 +163,7 @@ export function ProntuarioPage({
               Voltar à seleção de paciente
             </button>
           </section>
-        ) : !pacienteAtual ? (
-          /* ESTADO 2: Nenhum paciente selecionado */
+        ) : !pacienteId ? (
           <section className="flex flex-col items-center justify-center rounded-2xl border border-salvia-claro bg-white px-6 py-16 text-center shadow-xs">
             <div className="mb-3 flex h-10 w-10 items-center justify-center text-verde-kallos">
               <ScanFace className="h-6 w-6" strokeWidth={1.75} />
@@ -152,25 +176,48 @@ export function ProntuarioPage({
               correspondente.
             </p>
           </section>
+        ) : isLoading ? (
+          <section className="grid grid-cols-1 gap-6 lg:grid-cols-12 animate-pulse">
+            <div className="h-80 rounded-2xl border border-salvia-claro bg-white p-6 lg:col-span-7">
+              <div className="h-6 w-48 rounded bg-salvia-claro" />
+              <div className="mt-3 h-4 w-64 rounded bg-salvia-claro/70" />
+              <div className="mt-8 h-36 rounded-xl bg-creme" />
+            </div>
+            <div className="h-64 rounded-2xl border border-salvia-claro bg-white p-6 lg:col-span-5">
+              <div className="h-6 w-40 rounded bg-salvia-claro" />
+              <div className="mt-6 h-10 rounded-xl bg-creme" />
+              <div className="mt-4 h-10 rounded-xl bg-creme" />
+            </div>
+          </section>
+        ) : isError || !pacienteAtual ? (
+          <section className="flex flex-col items-center justify-center rounded-2xl border border-salvia-claro bg-white px-6 py-16 text-center shadow-xs">
+            <AlertCircle className="mb-3 h-8 w-8 text-red-600" />
+            <h2 className="fonte-titulo text-lg font-bold text-verde-profundo">
+              Não foi possível carregar o prontuário
+            </h2>
+            <p className="mt-1 text-xs text-verde-acinzentado">
+              Verifique sua conexão e tente novamente.
+            </p>
+            <button
+              type="button"
+              onClick={() => refetch()}
+              className="mt-5 rounded-xl bg-verde-kallos px-4 py-2 text-xs font-medium text-white hover:bg-verde-profundo transition-colors cursor-pointer"
+            >
+              Tentar novamente
+            </button>
+          </section>
         ) : (
-          /* ESTADO 3: Prontuário aberto com os 2 cartões separados */
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             <ProntuarioAbasCard
               paciente={pacienteAtual}
-              abaAtiva={abaAtiva}
-              onTrocarAba={setAbaAtiva}
               anamnese={anamnese}
-              onChangeAnamnese={setAnamnese}
               observacoes={observacoes}
+              salvando={salvarMutation.isPending}
+              registrandoEvolucao={evolucaoMutation.isPending}
+              onChangeAnamnese={setAnamnese}
               onChangeObservacoes={setObservacoes}
-              evolucoes={evolucoes}
-              onAdicionarEvolucao={adicionarEvolucao}
-              onSalvar={() =>
-                mostrarNotificacao(
-                  "sucesso",
-                  "Registro clínico salvo com sucesso!",
-                )
-              }
+              onSalvar={() => salvarMutation.mutate()}
+              onRegistrarEvolucao={(resumo) => evolucaoMutation.mutate(resumo)}
             />
 
             <ClassificacaoCidCard
@@ -183,7 +230,6 @@ export function ProntuarioPage({
           </div>
         )}
 
-        {/* Rodapé de atalhos: Fluxos e estados (Tela 06) */}
         <section className="mt-6 rounded-2xl border border-salvia-claro bg-white px-6 py-4 shadow-xs">
           <div className="flex items-center justify-between">
             <h3 className="text-xs font-bold text-verde-profundo">
@@ -209,10 +255,7 @@ export function ProntuarioPage({
 
             <button
               type="button"
-              onClick={() => {
-                selecionarPaciente("1");
-                setAbaAtiva("anamnese");
-              }}
+              onClick={() => selecionarPaciente("1")}
               className="rounded-lg border border-salvia-claro bg-creme/60 px-3 py-1.5 text-xs text-verde-profundo hover:bg-salvia-claro/50 transition-colors cursor-pointer"
             >
               Editar registro clínico{" "}
@@ -235,7 +278,6 @@ export function ProntuarioPage({
         </section>
       </div>
 
-      {/* Modal separado de busca no catálogo CID */}
       <ModalBuscaCid
         aberto={modalCidAberto}
         onFechar={() => setModalCidAberto(false)}
