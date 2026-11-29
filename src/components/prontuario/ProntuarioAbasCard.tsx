@@ -2,47 +2,48 @@
 
 import { useState } from "react";
 import { Lock, Plus, Save } from "lucide-react";
-import {
-  EvolucaoClinica,
-  ProntuarioPaciente,
-} from "@/mocks/prontuario/prontuario.mock";
+import { ProntuarioPaciente } from "@/mocks/prontuario/prontuario.mock";
 
 interface ProntuarioAbasCardProps {
   paciente: ProntuarioPaciente;
-  abaAtiva: "anamnese" | "observacoes" | "evolucoes";
-  onTrocarAba: (aba: "anamnese" | "observacoes" | "evolucoes") => void;
   anamnese: string;
-  onChangeAnamnese: (valor: string) => void;
   observacoes: string;
-  onChangeObservacoes: (valor: string) => void;
-  evolucoes: EvolucaoClinica[];
-  onAdicionarEvolucao: (texto: string) => void;
+  salvando: boolean;
+  registrandoEvolucao: boolean;
+  onChangeAnamnese: (texto: string) => void;
+  onChangeObservacoes: (texto: string) => void;
   onSalvar: () => void;
+  onRegistrarEvolucao: (resumo: string) => void;
 }
+
+const ABAS = [
+  { id: "anamnese", label: "Anamnese" },
+  { id: "observacoes", label: "Observações gerais" },
+  { id: "evolucoes", label: "Evoluções" },
+] as const;
 
 export function ProntuarioAbasCard({
   paciente,
-  abaAtiva,
-  onTrocarAba,
   anamnese,
-  onChangeAnamnese,
   observacoes,
+  salvando,
+  registrandoEvolucao,
+  onChangeAnamnese,
   onChangeObservacoes,
-  evolucoes,
-  onAdicionarEvolucao,
   onSalvar,
+  onRegistrarEvolucao,
 }: ProntuarioAbasCardProps) {
+  const [abaAtiva, setAbaAtiva] = useState<"anamnese" | "observacoes" | "evolucoes">("anamnese");
   const [novaEvolucao, setNovaEvolucao] = useState("");
 
-  function registrarEvolucao() {
+  function enviarEvolucao() {
     if (!novaEvolucao.trim()) return;
-    onAdicionarEvolucao(novaEvolucao.trim());
+    onRegistrarEvolucao(novaEvolucao.trim());
     setNovaEvolucao("");
   }
 
   return (
     <section className="rounded-2xl border border-salvia-claro bg-white p-6 shadow-xs lg:col-span-7">
-      {/* Cabeçalho do paciente e selo Sigiloso */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="fonte-titulo text-xl font-bold text-verde-profundo">
@@ -61,44 +62,26 @@ export function ProntuarioAbasCard({
         </span>
       </div>
 
-      {/* Menu de Abas */}
       <div className="mt-6 flex gap-6 border-b border-salvia-claro text-xs font-medium">
-        <button
-          type="button"
-          onClick={() => onTrocarAba("anamnese")}
-          className={`pb-3 transition-colors cursor-pointer ${
-            abaAtiva === "anamnese"
-              ? "border-b-2 border-verde-kallos font-semibold text-verde-profundo"
-              : "text-verde-acinzentado hover:text-verde-profundo"
-          }`}
-        >
-          Anamnese
-        </button>
-        <button
-          type="button"
-          onClick={() => onTrocarAba("observacoes")}
-          className={`pb-3 transition-colors cursor-pointer ${
-            abaAtiva === "observacoes"
-              ? "border-b-2 border-verde-kallos font-semibold text-verde-profundo"
-              : "text-verde-acinzentado hover:text-verde-profundo"
-          }`}
-        >
-          Observações gerais
-        </button>
-        <button
-          type="button"
-          onClick={() => onTrocarAba("evolucoes")}
-          className={`pb-3 transition-colors cursor-pointer ${
-            abaAtiva === "evolucoes"
-              ? "border-b-2 border-verde-kallos font-semibold text-verde-profundo"
-              : "text-verde-acinzentado hover:text-verde-profundo"
-          }`}
-        >
-          Evoluções
-        </button>
+        {ABAS.map((aba) => {
+          const ativa = abaAtiva === aba.id;
+          return (
+            <button
+              key={aba.id}
+              type="button"
+              onClick={() => setAbaAtiva(aba.id)}
+              className={`pb-3 transition-colors cursor-pointer ${
+                ativa
+                  ? "border-b-2 border-verde-kallos font-semibold text-verde-profundo"
+                  : "text-verde-acinzentado hover:text-verde-profundo"
+              }`}
+            >
+              {aba.label}
+            </button>
+          );
+        })}
       </div>
 
-      {/* Aba 1: Anamnese */}
       {abaAtiva === "anamnese" && (
         <div className="mt-5">
           <div className="mb-4 rounded-xl bg-salvia-claro/60 px-4 py-3 text-xs text-verde-acinzentado">
@@ -117,17 +100,17 @@ export function ProntuarioAbasCard({
           <div className="mt-4 border-t border-salvia-claro pt-4">
             <button
               type="button"
+              disabled={salvando}
               onClick={onSalvar}
-              className="inline-flex items-center gap-2 rounded-xl bg-verde-kallos px-4 py-2.5 text-xs font-medium text-white hover:bg-verde-profundo transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-xl bg-verde-kallos px-4 py-2.5 text-xs font-medium text-white hover:bg-verde-profundo disabled:opacity-60 transition-colors cursor-pointer"
             >
               <Save className="h-3.5 w-3.5" />
-              Salvar registro
+              {salvando ? "Salvando..." : "Salvar registro"}
             </button>
           </div>
         </div>
       )}
 
-      {/* Aba 2: Observações gerais */}
       {abaAtiva === "observacoes" && (
         <div className="mt-5">
           <div className="mb-4 rounded-xl bg-salvia-claro/60 px-4 py-3 text-xs text-verde-acinzentado">
@@ -146,17 +129,17 @@ export function ProntuarioAbasCard({
           <div className="mt-4 border-t border-salvia-claro pt-4">
             <button
               type="button"
+              disabled={salvando}
               onClick={onSalvar}
-              className="inline-flex items-center gap-2 rounded-xl bg-verde-kallos px-4 py-2.5 text-xs font-medium text-white hover:bg-verde-profundo transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-xl bg-verde-kallos px-4 py-2.5 text-xs font-medium text-white hover:bg-verde-profundo disabled:opacity-60 transition-colors cursor-pointer"
             >
               <Save className="h-3.5 w-3.5" />
-              Salvar registro
+              {salvando ? "Salvando..." : "Salvar registro"}
             </button>
           </div>
         </div>
       )}
 
-      {/* Aba 3: Evoluções (RF-F23 e RF-F24) */}
       {abaAtiva === "evolucoes" && (
         <div className="mt-5 space-y-4">
           <div className="rounded-xl border border-salvia-claro bg-creme/40 p-3.5">
@@ -172,17 +155,17 @@ export function ProntuarioAbasCard({
             />
             <button
               type="button"
-              onClick={registrarEvolucao}
-              className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-verde-kallos px-3 py-1.5 text-xs font-medium text-white hover:bg-verde-profundo transition-colors cursor-pointer"
+              disabled={registrandoEvolucao}
+              onClick={enviarEvolucao}
+              className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-verde-kallos px-3 py-1.5 text-xs font-medium text-white hover:bg-verde-profundo disabled:opacity-60 transition-colors cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
-              Registrar evolução
+              {registrandoEvolucao ? "Registrando..." : "Registrar evolução"}
             </button>
           </div>
 
-          {/* Lista somente leitura (RF-F24) */}
           <div className="space-y-2.5">
-            {evolucoes.map((ev) => (
+            {paciente.evolucoes.map((ev) => (
               <div
                 key={ev.id}
                 className="rounded-xl border border-salvia-claro p-3.5"
