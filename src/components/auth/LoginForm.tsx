@@ -14,7 +14,6 @@ import {
 import { useAuthStore } from "@/store/auth/authStore";
 import { useAuthStore as usePainelAuthStore } from "@/store/painel/authStore";
 import {
-  CONTAS_DE_TESTE,
   USAR_LOGIN_MOCK,
   validarContaTeste,
 } from "@/services/auth/loginMock";
@@ -332,42 +331,6 @@ function LoginContent() {
             )}
           </button>
         </form>
-
-        {USAR_LOGIN_MOCK && (
-          <section
-            className="mt-6 rounded-lg border border-[#d8e4d8] bg-[#f4f7f5] p-4"
-            aria-labelledby="acessos-teste"
-          >
-            <h2 id="acessos-teste" className="text-sm font-semibold text-[#28382c]">
-              Acessos de teste
-            </h2>
-            <p className="mt-1 text-xs leading-5 text-[#647067]">
-              Este modo simula dois perfis sem conexão com o Supabase.
-            </p>
-
-            <div className="mt-3 space-y-2">
-              {CONTAS_DE_TESTE.map((conta) => (
-                <button
-                  key={conta.email}
-                  type="button"
-                  onClick={() => {
-                    setEmail(conta.email);
-                    setSenha(conta.senha);
-                    setErro("");
-                    setErros({ email: "", senha: "" });
-                  }}
-                  className="w-full rounded-md border border-[#d8e4d8] bg-white px-3 py-2 text-left text-xs transition hover:border-[#486b4f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#486b4f]"
-                >
-                  <span className="block font-semibold text-[#28382c]">
-                    {conta.nome}
-                  </span>
-                  <span className="block text-[#647067]">{conta.email}</span>
-                  <span className="block text-[#647067]">Senha: {conta.senha}</span>
-                </button>
-              ))}
-            </div>
-          </section>
-        )}
 
         <div className="mt-7 border-t border-[#eae6df] pt-6 text-center">
           <p className="text-sm text-[#647067]">
