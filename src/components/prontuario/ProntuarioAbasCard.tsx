@@ -93,8 +93,9 @@ export function ProntuarioAbasCard({
             rows={6}
             value={anamnese}
             onChange={(e) => onChangeAnamnese(e.target.value)}
+            placeholder="Registre o histórico clínico inicial do paciente..."
             aria-label="Texto da anamnese"
-            className="w-full rounded-xl border border-transparent bg-transparent p-1 text-sm leading-relaxed text-verde-profundo outline-none focus:border-salvia-claro focus:bg-creme/40 focus:p-3 transition-all"
+            className="w-full rounded-xl border border-transparent bg-transparent p-1 text-sm leading-relaxed text-verde-profundo placeholder:text-verde-acinzentado/70 outline-none focus:border-salvia-claro focus:bg-creme/40 focus:p-3 transition-all"
           />
 
           <div className="mt-4 border-t border-salvia-claro pt-4">
@@ -122,8 +123,9 @@ export function ProntuarioAbasCard({
             rows={5}
             value={observacoes}
             onChange={(e) => onChangeObservacoes(e.target.value)}
+            placeholder="Adicione observações gerais sobre o acompanhamento..."
             aria-label="Observações gerais"
-            className="w-full rounded-xl border border-salvia-claro bg-creme/30 p-3 text-sm leading-relaxed text-verde-profundo outline-none focus:border-verde-kallos"
+            className="w-full rounded-xl border border-salvia-claro bg-creme/30 p-3 text-sm leading-relaxed text-verde-profundo placeholder:text-verde-acinzentado/70 outline-none focus:border-verde-kallos"
           />
 
           <div className="mt-4 border-t border-salvia-claro pt-4">
@@ -165,22 +167,28 @@ export function ProntuarioAbasCard({
           </div>
 
           <div className="space-y-2.5">
-            {paciente.evolucoes.map((ev) => (
-              <div
-                key={ev.id}
-                className="rounded-xl border border-salvia-claro p-3.5"
-              >
-                <div className="flex items-center justify-between text-xs text-verde-acinzentado">
-                  <span className="font-semibold text-verde-profundo">
-                    {ev.sessao}
-                  </span>
-                  <span className="fonte-codigo">{ev.data}</span>
-                </div>
-                <p className="mt-1.5 text-xs leading-relaxed text-verde-profundo/90">
-                  {ev.resumo}
-                </p>
+            {paciente.evolucoes.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-salvia-claro p-5 text-center text-xs text-verde-acinzentado">
+                Nenhuma evolução clínica registrada até o momento.
               </div>
-            ))}
+            ) : (
+              paciente.evolucoes.map((ev) => (
+                <div
+                  key={ev.id}
+                  className="rounded-xl border border-salvia-claro p-3.5"
+                >
+                  <div className="flex items-center justify-between text-xs text-verde-acinzentado">
+                    <span className="font-semibold text-verde-profundo">
+                      {ev.sessao}
+                    </span>
+                    <span className="fonte-codigo">{ev.data}</span>
+                  </div>
+                  <p className="mt-1.5 text-xs leading-relaxed text-verde-profundo/90">
+                    {ev.resumo}
+                  </p>
+                </div>
+              ))
+            )}
           </div>
         </div>
       )}

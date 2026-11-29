@@ -7,7 +7,7 @@ interface ClassificacaoCidCardProps {
   cidSecundario: string;
   onChangeCidPrincipal: (valor: string) => void;
   onChangeCidSecundario: (valor: string) => void;
-  onAbrirBuscaCid: () => void;
+  onAbrirBuscaCid: (alvo: "principal" | "secundario") => void;
 }
 
 export function ClassificacaoCidCard({
@@ -28,32 +28,60 @@ export function ClassificacaoCidCard({
 
       <div className="mt-5 space-y-4">
         <div>
-          <label className="block text-xs font-medium text-verde-acinzentado">
-            CID principal
-          </label>
+          <div className="flex items-center justify-between">
+            <label
+              htmlFor="cid-principal"
+              className="block text-xs font-medium text-verde-acinzentado"
+            >
+              CID principal
+            </label>
+            <button
+              type="button"
+              onClick={() => onAbrirBuscaCid("principal")}
+              className="text-[11px] font-medium text-verde-kallos hover:underline cursor-pointer"
+            >
+              Selecionar
+            </button>
+          </div>
           <input
+            id="cid-principal"
             type="text"
             value={cidPrincipal}
             onChange={(e) => onChangeCidPrincipal(e.target.value)}
-            className="fonte-codigo mt-1.5 w-full rounded-xl border border-salvia-claro bg-white px-3.5 py-2.5 text-xs font-semibold text-verde-profundo outline-none focus:border-verde-kallos"
+            placeholder="Ex: F41.1 — Ansiedade generalizada"
+            className="fonte-codigo mt-1.5 w-full rounded-xl border border-salvia-claro bg-white px-3.5 py-2.5 text-xs font-semibold text-verde-profundo placeholder:font-sans placeholder:font-normal placeholder:text-verde-acinzentado/70 outline-none focus:border-verde-kallos"
           />
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-verde-acinzentado">
-            CID secundário
-          </label>
+          <div className="flex items-center justify-between">
+            <label
+              htmlFor="cid-secundario"
+              className="block text-xs font-medium text-verde-acinzentado"
+            >
+              CID secundário
+            </label>
+            <button
+              type="button"
+              onClick={() => onAbrirBuscaCid("secundario")}
+              className="text-[11px] font-medium text-verde-kallos hover:underline cursor-pointer"
+            >
+              Selecionar
+            </button>
+          </div>
           <input
+            id="cid-secundario"
             type="text"
             value={cidSecundario}
             onChange={(e) => onChangeCidSecundario(e.target.value)}
-            className="fonte-codigo mt-1.5 w-full rounded-xl border border-salvia-claro bg-white px-3.5 py-2.5 text-xs font-semibold text-verde-profundo outline-none focus:border-verde-kallos"
+            placeholder="Opcional (ex: F32.1 — Episódio depressivo)"
+            className="fonte-codigo mt-1.5 w-full rounded-xl border border-salvia-claro bg-white px-3.5 py-2.5 text-xs font-semibold text-verde-profundo placeholder:font-sans placeholder:font-normal placeholder:text-verde-acinzentado/70 outline-none focus:border-verde-kallos"
           />
         </div>
 
         <button
           type="button"
-          onClick={onAbrirBuscaCid}
+          onClick={() => onAbrirBuscaCid("principal")}
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-verde-kallos hover:text-verde-profundo transition-colors cursor-pointer"
         >
           Buscar no catálogo

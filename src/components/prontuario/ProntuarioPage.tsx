@@ -11,10 +11,11 @@ import {
   ShieldAlert,
 } from "lucide-react";
 import { useUiStore } from "@/store/uiStore";
-import { PACIENTES_PRONTUARIO } from "@/mocks/prontuario/prontuario.mock";
+import { ApiError } from "@/services/api";
 import {
   atualizarProntuario,
   buscarProntuario,
+  listarPacientesParaProntuario,
   registrarEvolucao,
 } from "@/services/prontuario/prontuarioService";
 import { ProntuarioAbasCard } from "./ProntuarioAbasCard";
@@ -33,24 +34,45 @@ export function ProntuarioPage({
   const mostrarNotificacao = useUiStore((s) => s.mostrarNotificacao);
 
   const [pacienteId, setPacienteId] = useState(pacienteIdInicial);
-  const [acessoNegado, setAcessoNegado] = useState(false);
+  const [acessoNegadoSimulado, setAcessoNegadoSimulado] = useState(false);
   const [modalCidAberto, setModalCidAberto] = useState(false);
+  const [alvoCid, setAlvoCid] = useState<"principal" | "secundario">("principal");
 
   const [anamnese, setAnamnese] = useState("");
   const [observacoes, setObservacoes] = useState("");
   const [cidPrincipal, setCidPrincipal] = useState("");
   const [cidSecundario, setCidSecundario] = useState("");
 
+  useEffect(() => {
+    setPacienteId(pacienteIdInicial);
+  }, [pacienteIdInicial]);
+
+  const { data: pacientesLista = [] } = useQuery({
+    queryKey: ["pacientes-prontuario"],
+    queryFn: listarPacientesParaProntuario,
+  });
+
+  const nomeSelecionado =
+    pacientesLista.find((p) => p.id === pacienteId)?.nome ?? "";
+
   const {
     data: pacienteAtual,
     isLoading,
     isError,
+    error,
     refetch,
   } = useQuery({
     queryKey: ["prontuario", pacienteId],
-    queryFn: () => buscarProntuario(pacienteId),
-    enabled: Boolean(pacienteId) && !acessoNegado,
+    queryFn: () => buscarProntuario(pacienteId, nomeSelecionado),
+    enabled: Boolean(pacienteId) && !acessoNegadoSimulado,
+    retry: (tentativas, erroAtual) => {
+      if (erroAtual instanceof ApiError && erroAtual.status === 403) return false;
+      return tentativas < 1;
+    },
   });
+
+  const erro403Real = error instanceof ApiError && error.status === 403;
+  const mostrarAcessoNegado = acessoNegadoSimulado || erro403Real;
 
   useEffect(() => {
     if (!pacienteAtual) return;
@@ -63,6 +85,7 @@ export function ProntuarioPage({
   const salvarMutation = useMutation({
     mutationFn: () =>
       atualizarProntuario(pacienteId, {
+        prontuarioId: pacienteAtual?.prontuarioId ?? pacienteId,
         anamnese,
         observacoes,
         cidPrincipal,
@@ -72,13 +95,22 @@ export function ProntuarioPage({
       queryClient.invalidateQueries({ queryKey: ["prontuario", pacienteId] });
       mostrarNotificacao("sucesso", "Registro clínico salvo com sucesso!");
     },
-    onError: () => {
-      mostrarNotificacao("erro", "Não foi possível salvar o registro clínico.");
+    onError: (erro) => {
+      const mensagem =
+        erro instanceof ApiError
+          ? erro.message
+          : "Não foi possível salvar o registro clínico.";
+      mostrarNotificacao("erro", mensagem);
     },
   });
 
   const evolucaoMutation = useMutation({
-    mutationFn: (resumo: string) => registrarEvolucao(pacienteId, resumo),
+    mutationFn: (resumo: string) =>
+      registrarEvolucao(
+        pacienteId,
+        pacienteAtual?.prontuarioId ?? pacienteId,
+        resumo,
+      ),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["prontuario", pacienteId] });
       mostrarNotificacao("sucesso", "Evolução clínica registrada no histórico.");
@@ -89,10 +121,17 @@ export function ProntuarioPage({
   });
 
   function selecionarPaciente(novoId: string) {
-    setAcessoNegado(false);
+    setAcessoNegadoSimulado(false);
     setPacienteId(novoId);
     router.push(novoId ? `/prontuario/${novoId}` : "/prontuario");
   }
+
+  function abrirModalCid(alvo: "principal" | "secundario") {
+    setAlvoCid(alvo);
+    setModalCidAberto(true);
+  }
+
+  const primeiroPacienteId = pacientesLista[0]?.id ?? "1";
 
   return (
     <div className="min-h-screen bg-creme text-verde-profundo">
@@ -119,7 +158,7 @@ export function ProntuarioPage({
                 className="appearance-none rounded-xl border border-salvia-claro bg-white py-2.5 pl-4 pr-10 text-sm font-medium text-verde-profundo outline-none focus:border-verde-kallos cursor-pointer"
               >
                 <option value="">Selecione um paciente</option>
-                {PACIENTES_PRONTUARIO.map((paciente) => (
+                {pacientesLista.map((paciente) => (
                   <option key={paciente.id} value={paciente.id}>
                     {paciente.nome}
                   </option>
@@ -130,9 +169,9 @@ export function ProntuarioPage({
 
             <button
               type="button"
-              onClick={() => setAcessoNegado(!acessoNegado)}
+              onClick={() => setAcessoNegadoSimulado(!acessoNegadoSimulado)}
               className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-medium transition-colors cursor-pointer ${
-                acessoNegado
+                mostrarAcessoNegado
                   ? "border-red-200 bg-red-50 text-red-800"
                   : "border-salvia-claro bg-white text-verde-acinzentado hover:bg-salvia-claro/40"
               }`}
@@ -143,7 +182,7 @@ export function ProntuarioPage({
           </div>
         </header>
 
-        {acessoNegado ? (
+        {mostrarAcessoNegado ? (
           <section className="flex flex-col items-center justify-center rounded-2xl border border-red-200 bg-white px-6 py-16 text-center shadow-xs">
             <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-red-50 text-red-700">
               <ShieldAlert className="h-5 w-5" />
@@ -225,7 +264,7 @@ export function ProntuarioPage({
               cidSecundario={cidSecundario}
               onChangeCidPrincipal={setCidPrincipal}
               onChangeCidSecundario={setCidSecundario}
-              onAbrirBuscaCid={() => setModalCidAberto(true)}
+              onAbrirBuscaCid={abrirModalCid}
             />
           </div>
         )}
@@ -242,8 +281,8 @@ export function ProntuarioPage({
             <button
               type="button"
               onClick={() => {
-                if (!pacienteId) selecionarPaciente("1");
-                setModalCidAberto(true);
+                if (!pacienteId) selecionarPaciente(primeiroPacienteId);
+                abrirModalCid("principal");
               }}
               className="rounded-lg border border-salvia-claro bg-creme/60 px-3 py-1.5 text-xs text-verde-profundo hover:bg-salvia-claro/50 transition-colors cursor-pointer"
             >
@@ -255,7 +294,7 @@ export function ProntuarioPage({
 
             <button
               type="button"
-              onClick={() => selecionarPaciente("1")}
+              onClick={() => selecionarPaciente(primeiroPacienteId)}
               className="rounded-lg border border-salvia-claro bg-creme/60 px-3 py-1.5 text-xs text-verde-profundo hover:bg-salvia-claro/50 transition-colors cursor-pointer"
             >
               Editar registro clínico{" "}
@@ -266,7 +305,7 @@ export function ProntuarioPage({
 
             <button
               type="button"
-              onClick={() => setAcessoNegado(true)}
+              onClick={() => setAcessoNegadoSimulado(true)}
               className="rounded-lg border border-salvia-claro bg-creme/60 px-3 py-1.5 text-xs text-verde-profundo hover:bg-salvia-claro/50 transition-colors cursor-pointer"
             >
               Acesso negado{" "}
@@ -280,12 +319,18 @@ export function ProntuarioPage({
 
       <ModalBuscaCid
         aberto={modalCidAberto}
+        alvo={alvoCid}
+        onTrocarAlvo={setAlvoCid}
         onFechar={() => setModalCidAberto(false)}
         onSelecionarCid={(cid) => {
-          setCidPrincipal(cid);
+          if (alvoCid === "principal") {
+            setCidPrincipal(cid);
+          } else {
+            setCidSecundario(cid);
+          }
           mostrarNotificacao(
             "sucesso",
-            `CID "${cid}" associado ao prontuário.`,
+            `CID "${cid}" associado como ${alvoCid === "principal" ? "principal" : "secundário"}.`,
           );
         }}
       />
