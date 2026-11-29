@@ -12,12 +12,18 @@ import {
   EnvelopeSimple,
 } from "@phosphor-icons/react";
 import { useAuthStore } from "@/store/auth/authStore";
-import { supabase } from "@/services/supabaseClient";
+import { useAuthStore as usePainelAuthStore } from "@/store/painel/authStore";
+import {
+  CONTAS_DE_TESTE,
+  USAR_LOGIN_MOCK,
+  validarContaTeste,
+} from "@/services/auth/loginMock";
 
 function LoginContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const login = useAuthStore((state) => state.login);
+  const definirPerfil = usePainelAuthStore((state) => state.definirPerfil);
 
   const rotaAnterior = searchParams.get("next");
 
@@ -30,6 +36,20 @@ function LoginContent() {
     senha: "",
   });
   const [carregando, setCarregando] = useState(false);
+
+  function registrarSessao(
+    perfil?: "psicologo" | "administrador",
+    tempoExpiracao = 28800,
+  ) {
+    const secure =
+      window.location.protocol === "https:" ? "; Secure" : "";
+
+    document.cookie = `kallos-auth=true; Path=/; SameSite=Lax; Max-Age=${tempoExpiracao}${secure}`;
+
+    if (perfil) {
+      document.cookie = `kallos-perfil=${perfil}; Path=/; SameSite=Lax; Max-Age=${tempoExpiracao}${secure}`;
+    }
+  }
 
   function obterDestinoSeguro(destino: string | null) {
     if (!destino) return "/painel";
@@ -84,6 +104,31 @@ function LoginContent() {
     setCarregando(true);
 
     try {
+      if (USAR_LOGIN_MOCK) {
+        const conta = validarContaTeste(email, senha);
+
+        if (!conta) {
+          setErro("Use uma das contas de teste informadas abaixo.");
+          return;
+        }
+
+        registrarSessao(conta.perfil);
+        login(conta.email);
+        definirPerfil(conta.perfil);
+
+        const destino = obterDestinoSeguro(rotaAnterior);
+        router.replace(destino);
+        router.refresh();
+        return;
+      }
+
+      const { supabase } = await import("@/services/supabaseClient");
+
+      if (!supabase) {
+        setErro("A configuração do Supabase não foi encontrada.");
+        return;
+      }
+
       const { data, error } = await supabase.auth.signInWithPassword({
         email: email.trim(),
         password: senha,
@@ -96,12 +141,8 @@ function LoginContent() {
 
       const token = data.session.access_token;
       const tempoExpiracao = data.session.expires_in ?? 3600;
-      const secure =
-        window.location.protocol === "https:" ? "; Secure" : "";
-
-      document.cookie = `kallos-auth=true; Path=/; SameSite=Lax; Max-Age=${tempoExpiracao}${secure}`;
-
-      document.cookie = `kallos-token=${encodeURIComponent(token)}; Path=/; SameSite=Lax; Max-Age=${tempoExpiracao}${secure}`;
+      registrarSessao(undefined, tempoExpiracao);
+      document.cookie = `kallos-token=${encodeURIComponent(token)}; Path=/; SameSite=Lax; Max-Age=${tempoExpiracao}${window.location.protocol === "https:" ? "; Secure" : ""}`;
 
       login(email.trim());
 
@@ -291,6 +332,42 @@ function LoginContent() {
             )}
           </button>
         </form>
+
+        {USAR_LOGIN_MOCK && (
+          <section
+            className="mt-6 rounded-lg border border-[#d8e4d8] bg-[#f4f7f5] p-4"
+            aria-labelledby="acessos-teste"
+          >
+            <h2 id="acessos-teste" className="text-sm font-semibold text-[#28382c]">
+              Acessos de teste
+            </h2>
+            <p className="mt-1 text-xs leading-5 text-[#647067]">
+              Este modo simula dois perfis sem conexão com o Supabase.
+            </p>
+
+            <div className="mt-3 space-y-2">
+              {CONTAS_DE_TESTE.map((conta) => (
+                <button
+                  key={conta.email}
+                  type="button"
+                  onClick={() => {
+                    setEmail(conta.email);
+                    setSenha(conta.senha);
+                    setErro("");
+                    setErros({ email: "", senha: "" });
+                  }}
+                  className="w-full rounded-md border border-[#d8e4d8] bg-white px-3 py-2 text-left text-xs transition hover:border-[#486b4f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#486b4f]"
+                >
+                  <span className="block font-semibold text-[#28382c]">
+                    {conta.nome}
+                  </span>
+                  <span className="block text-[#647067]">{conta.email}</span>
+                  <span className="block text-[#647067]">Senha: {conta.senha}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
 
         <div className="mt-7 border-t border-[#eae6df] pt-6 text-center">
           <p className="text-sm text-[#647067]">

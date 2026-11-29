@@ -13,7 +13,7 @@ export default function LogoutButton() {
 
   async function handleLogout() {
     try {
-      await supabase.auth.signOut({ scope: "local" });
+      await supabase?.auth.signOut({ scope: "local" });
     } finally {
       logout();
       queryClient.clear();
@@ -23,6 +23,9 @@ export default function LogoutButton() {
 
       document.cookie =
         "kallos-token=; Path=/; Max-Age=0; SameSite=Lax";
+
+      document.cookie =
+        "kallos-perfil=; Path=/; Max-Age=0; SameSite=Lax";
 
       router.replace("/login");
       router.refresh();

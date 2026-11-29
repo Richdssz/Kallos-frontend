@@ -42,9 +42,12 @@ export function RedefinirSenhaForm() {
 
   // Detecta quando o usuário chega pelo link de recuperação.
   useEffect(() => {
+    if (!supabase) return;
+
+    const clienteSupabase = supabase;
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((evento, sessao) => {
+    } = clienteSupabase.auth.onAuthStateChange((evento, sessao) => {
       if (evento === "PASSWORD_RECOVERY" && sessao) {
         setModo("senha");
         setErro("");
@@ -71,7 +74,7 @@ export function RedefinirSenhaForm() {
       }
 
       if (parametrosHash.get("type") === "recovery") {
-        const { data, error } = await supabase.auth.getSession();
+        const { data, error } = await clienteSupabase.auth.getSession();
 
         if (error) {
           setErro("Não foi possível validar o link de recuperação.");
@@ -102,6 +105,11 @@ export function RedefinirSenhaForm() {
     setProcessando(true);
 
     try {
+      if (!supabase) {
+        setErro("A recuperação de senha não está disponível no modo de teste.");
+        return;
+      }
+
       const { error } = await supabase.auth.resetPasswordForEmail(
         data.email,
         {
@@ -155,6 +163,12 @@ export function RedefinirSenhaForm() {
     setProcessando(true);
 
     try {
+      if (!supabase) {
+        setModo("email");
+        setErro("A recuperação de senha não está disponível no modo de teste.");
+        return;
+      }
+
       const {
         data: { session },
         error: erroSessao,
