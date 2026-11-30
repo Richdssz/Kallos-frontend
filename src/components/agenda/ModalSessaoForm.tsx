@@ -323,9 +323,9 @@ export function ModalSessaoForm({
     if (!sessao) return;
     setErroCancelamento(null);
     try {
-      const cancelada = await cancelarMutation.mutateAsync(sessao.id);
+      await cancelarMutation.mutateAsync(sessao.id);
       setConfirmandoCancelamento(false);
-      onSalvo?.(cancelada);
+      onSalvo?.({ ...sessao, status: "Cancelada" });
       onFechar();
     } catch (erro) {
       setErroCancelamento(
