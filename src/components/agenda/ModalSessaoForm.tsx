@@ -824,77 +824,94 @@ export function ModalSessaoForm({
           </form>
 
           {/* Rodapé */}
-          <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-[#E6ECE2] bg-[#FAF6F2]/70 px-6 py-4">
-            <div>
-              {podeExcluir &&
-                (confirmandoExclusao ? (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-medium text-red-700">
-                      Excluir permanentemente?
-                    </span>
-                    <button
-                      type="button"
-                      disabled={processando}
-                      onClick={lidarConfirmarExclusao}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-red-700 disabled:opacity-50"
-                    >
-                      {excluirMutation.isPending && (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                      )}
-                      <span>Confirmar exclusão</span>
-                    </button>
-                    <button
-                      type="button"
-                      disabled={processando}
-                      onClick={() => setConfirmandoExclusao(false)}
-                      className="rounded-lg border border-[#E6ECE2] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1D2C20] hover:bg-[#FAF6F2] disabled:opacity-50"
-                    >
-                      Voltar
-                    </button>
-                  </div>
-                ) : (
+          <div
+            className={`flex flex-wrap items-center justify-between gap-2.5 border-t px-6 py-4 transition-colors ${
+              confirmandoExclusao
+                ? "border-red-200/80 bg-red-50/70"
+                : "border-[#E6ECE2] bg-[#FAF6F2]/70"
+            }`}
+          >
+            {confirmandoExclusao ? (
+              <>
+                <div className="flex items-center gap-2 text-xs font-medium text-red-800">
+                  <AlertCircle className="h-4 w-4 shrink-0 text-red-600" aria-hidden="true" />
+                  <span>Excluir esta sessão permanentemente?</span>
+                </div>
+
+                <div className="flex items-center gap-2">
                   <button
                     type="button"
                     disabled={processando}
-                    onClick={() => setConfirmandoExclusao(true)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-2 text-xs font-semibold text-red-700 transition-colors hover:bg-red-50 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                    onClick={() => setConfirmandoExclusao(false)}
+                    className="rounded-lg border border-[#E6ECE2] bg-white px-4 py-2 text-sm font-medium text-[#1D2C20] transition-colors hover:bg-[#FAF6F2] disabled:opacity-50"
                   >
-                    <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                    <span>Excluir sessão</span>
+                    Voltar
                   </button>
-                ))}
-            </div>
-
-            <div className="flex flex-wrap items-center justify-end gap-2.5">
-              <button
-                type="button"
-                disabled={processando}
-                onClick={onFechar}
-                className="rounded-lg border border-[#E6ECE2] bg-white px-4 py-2 text-sm font-medium text-[#1D2C20] transition-colors hover:bg-[#FAF6F2] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#334936]"
-              >
-                {sessaoCancelada ? "Fechar" : "Cancelar"}
-              </button>
-
-              {!sessaoCancelada && (
-                <button
-                  type="submit"
-                  form="form-sessao-agenda"
-                  disabled={processando || pacientesDisponiveis.length === 0}
-                  className="inline-flex items-center gap-2 rounded-lg bg-[#334936] px-4 py-2 text-sm font-medium text-[#FAF6F2] transition-all duration-150 ease-out hover:-translate-y-[1px] hover:bg-[#1D2C20] active:translate-y-0 active:scale-[0.98] motion-reduce:transform-none disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#334936]"
-                >
-                  {(agendarMutation.isPending || atualizarMutation.isPending) && (
-                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  <button
+                    type="button"
+                    disabled={processando}
+                    onClick={lidarConfirmarExclusao}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-red-700 disabled:opacity-50"
+                  >
+                    {excluirMutation.isPending ? (
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                    )}
+                    <span>
+                      {excluirMutation.isPending ? "Excluindo..." : "Confirmar exclusão"}
+                    </span>
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div>
+                  {podeExcluir && (
+                    <button
+                      type="button"
+                      disabled={processando}
+                      onClick={() => setConfirmandoExclusao(true)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3.5 py-2 text-sm font-medium text-red-700 transition-colors hover:bg-red-50 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                    >
+                      <Trash2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                      <span>Excluir sessão</span>
+                    </button>
                   )}
-                  <span>
-                    {agendarMutation.isPending || atualizarMutation.isPending
-                      ? "Salvando..."
-                      : modoEdicao
-                        ? "Salvar alterações"
-                        : "Confirmar agendamento"}
-                  </span>
-                </button>
-              )}
-            </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-end gap-2.5">
+                  <button
+                    type="button"
+                    disabled={processando}
+                    onClick={onFechar}
+                    className="rounded-lg border border-[#E6ECE2] bg-white px-4 py-2 text-sm font-medium text-[#1D2C20] transition-colors hover:bg-[#FAF6F2] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#334936]"
+                  >
+                    {sessaoCancelada ? "Fechar" : "Cancelar"}
+                  </button>
+
+                  {!sessaoCancelada && (
+                    <button
+                      type="submit"
+                      form="form-sessao-agenda"
+                      disabled={processando || pacientesDisponiveis.length === 0}
+                      className="inline-flex items-center gap-2 rounded-lg bg-[#334936] px-4 py-2 text-sm font-medium text-[#FAF6F2] transition-all duration-150 ease-out hover:-translate-y-[1px] hover:bg-[#1D2C20] active:translate-y-0 active:scale-[0.98] motion-reduce:transform-none disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#334936]"
+                    >
+                      {(agendarMutation.isPending || atualizarMutation.isPending) && (
+                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                      )}
+                      <span>
+                        {agendarMutation.isPending || atualizarMutation.isPending
+                          ? "Salvando..."
+                          : modoEdicao
+                            ? "Salvar alterações"
+                            : "Confirmar agendamento"}
+                      </span>
+                    </button>
+                  )}
+                </div>
+              </>
+            )}
           </div>
         </div>
       </div>
