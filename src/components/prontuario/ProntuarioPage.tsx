@@ -6,7 +6,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
   ChevronDown,
-  Lock,
   ScanFace,
   ShieldAlert,
 } from "lucide-react";
@@ -34,7 +33,6 @@ export function ProntuarioPage({
   const mostrarNotificacao = useUiStore((s) => s.mostrarNotificacao);
 
   const [pacienteId, setPacienteId] = useState(pacienteIdInicial);
-  const [acessoNegadoSimulado, setAcessoNegadoSimulado] = useState(false);
   const [modalCidAberto, setModalCidAberto] = useState(false);
   const [alvoCid, setAlvoCid] = useState<"principal" | "secundario">("principal");
 
@@ -52,9 +50,6 @@ export function ProntuarioPage({
     queryFn: listarPacientesParaProntuario,
   });
 
-  const nomeSelecionado =
-    pacientesLista.find((p) => p.id === pacienteId)?.nome ?? "";
-
   const {
     data: pacienteAtual,
     isLoading,
@@ -63,8 +58,8 @@ export function ProntuarioPage({
     refetch,
   } = useQuery({
     queryKey: ["prontuario", pacienteId],
-    queryFn: () => buscarProntuario(pacienteId, nomeSelecionado),
-    enabled: Boolean(pacienteId) && !acessoNegadoSimulado,
+    queryFn: () => buscarProntuario(pacienteId),
+    enabled: Boolean(pacienteId),
     retry: (tentativas, erroAtual) => {
       if (erroAtual instanceof ApiError && erroAtual.status === 403) return false;
       return tentativas < 1;
@@ -72,7 +67,15 @@ export function ProntuarioPage({
   });
 
   const erro403Real = error instanceof ApiError && error.status === 403;
-  const mostrarAcessoNegado = acessoNegadoSimulado || erro403Real;
+
+  const nomePacienteExibido =
+    pacientesLista.find((p) => p.id === pacienteId)?.nome ??
+    pacienteAtual?.nome ??
+    "";
+
+  const prontuarioComNome = pacienteAtual
+    ? { ...pacienteAtual, nome: nomePacienteExibido || pacienteAtual.nome }
+    : undefined;
 
   useEffect(() => {
     if (!pacienteAtual) return;
@@ -105,23 +108,27 @@ export function ProntuarioPage({
   });
 
   const evolucaoMutation = useMutation({
-    mutationFn: (resumo: string) =>
+    mutationFn: ({ sessaoId, resumo }: { sessaoId: string; resumo: string }) =>
       registrarEvolucao(
         pacienteId,
         pacienteAtual?.prontuarioId ?? pacienteId,
+        sessaoId,
         resumo,
       ),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["prontuario", pacienteId] });
       mostrarNotificacao("sucesso", "Evolução clínica registrada no histórico.");
     },
-    onError: () => {
-      mostrarNotificacao("erro", "Erro ao registrar evolução clínica.");
+    onError: (erro) => {
+      const mensagem =
+        erro instanceof ApiError
+          ? erro.message
+          : "Não foi possível registrar a evolução clínica.";
+      mostrarNotificacao("erro", mensagem);
     },
   });
 
   function selecionarPaciente(novoId: string) {
-    setAcessoNegadoSimulado(false);
     setPacienteId(novoId);
     router.push(novoId ? `/prontuario/${novoId}` : "/prontuario");
   }
@@ -130,8 +137,6 @@ export function ProntuarioPage({
     setAlvoCid(alvo);
     setModalCidAberto(true);
   }
-
-  const primeiroPacienteId = pacientesLista[0]?.id ?? "1";
 
   return (
     <div className="min-h-screen bg-creme text-verde-profundo">
@@ -166,23 +171,10 @@ export function ProntuarioPage({
               </select>
               <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-verde-acinzentado" />
             </div>
-
-            <button
-              type="button"
-              onClick={() => setAcessoNegadoSimulado(!acessoNegadoSimulado)}
-              className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-medium transition-colors cursor-pointer ${
-                mostrarAcessoNegado
-                  ? "border-red-200 bg-red-50 text-red-800"
-                  : "border-salvia-claro bg-white text-verde-acinzentado hover:bg-salvia-claro/40"
-              }`}
-            >
-              <Lock className="h-3.5 w-3.5" />
-              Simular acesso 403
-            </button>
           </div>
         </header>
 
-        {mostrarAcessoNegado ? (
+        {erro403Real ? (
           <section className="flex flex-col items-center justify-center rounded-2xl border border-red-200 bg-white px-6 py-16 text-center shadow-xs">
             <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-red-50 text-red-700">
               <ShieldAlert className="h-5 w-5" />
@@ -228,14 +220,16 @@ export function ProntuarioPage({
               <div className="mt-4 h-10 rounded-xl bg-creme" />
             </div>
           </section>
-        ) : isError || !pacienteAtual ? (
+        ) : isError || !prontuarioComNome ? (
           <section className="flex flex-col items-center justify-center rounded-2xl border border-salvia-claro bg-white px-6 py-16 text-center shadow-xs">
             <AlertCircle className="mb-3 h-8 w-8 text-red-600" />
             <h2 className="fonte-titulo text-lg font-bold text-verde-profundo">
               Não foi possível carregar o prontuário
             </h2>
             <p className="mt-1 text-xs text-verde-acinzentado">
-              Verifique sua conexão e tente novamente.
+              {error instanceof ApiError
+                ? error.message
+                : "Verifique sua conexão e tente novamente."}
             </p>
             <button
               type="button"
@@ -248,7 +242,7 @@ export function ProntuarioPage({
         ) : (
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             <ProntuarioAbasCard
-              paciente={pacienteAtual}
+              paciente={prontuarioComNome}
               anamnese={anamnese}
               observacoes={observacoes}
               salvando={salvarMutation.isPending}
@@ -256,7 +250,9 @@ export function ProntuarioPage({
               onChangeAnamnese={setAnamnese}
               onChangeObservacoes={setObservacoes}
               onSalvar={() => salvarMutation.mutate()}
-              onRegistrarEvolucao={(resumo) => evolucaoMutation.mutate(resumo)}
+              onRegistrarEvolucao={(sessaoId, resumo) =>
+                evolucaoMutation.mutate({ sessaoId, resumo })
+              }
             />
 
             <ClassificacaoCidCard
@@ -268,53 +264,6 @@ export function ProntuarioPage({
             />
           </div>
         )}
-
-        <section className="mt-6 rounded-2xl border border-salvia-claro bg-white px-6 py-4 shadow-xs">
-          <div className="flex items-center justify-between">
-            <h3 className="text-xs font-bold text-verde-profundo">
-              Fluxos e estados
-            </h3>
-            <span className="text-[11px] text-verde-acinzentado">Tela 06</span>
-          </div>
-
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                if (!pacienteId) selecionarPaciente(primeiroPacienteId);
-                abrirModalCid("principal");
-              }}
-              className="rounded-lg border border-salvia-claro bg-creme/60 px-3 py-1.5 text-xs text-verde-profundo hover:bg-salvia-claro/50 transition-colors cursor-pointer"
-            >
-              Buscar CID{" "}
-              <span className="fonte-codigo ml-1 text-[11px] text-verde-acinzentado">
-                RF-F21
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => selecionarPaciente(primeiroPacienteId)}
-              className="rounded-lg border border-salvia-claro bg-creme/60 px-3 py-1.5 text-xs text-verde-profundo hover:bg-salvia-claro/50 transition-colors cursor-pointer"
-            >
-              Editar registro clínico{" "}
-              <span className="fonte-codigo ml-1 text-[11px] text-verde-acinzentado">
-                RF-F22
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setAcessoNegadoSimulado(true)}
-              className="rounded-lg border border-salvia-claro bg-creme/60 px-3 py-1.5 text-xs text-verde-profundo hover:bg-salvia-claro/50 transition-colors cursor-pointer"
-            >
-              Acesso negado{" "}
-              <span className="fonte-codigo ml-1 text-[11px] text-verde-acinzentado">
-                RF-F25
-              </span>
-            </button>
-          </div>
-        </section>
       </div>
 
       <ModalBuscaCid
