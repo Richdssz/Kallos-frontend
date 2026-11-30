@@ -133,7 +133,7 @@ export function ModalSessaoForm({
         : "50";
 
       reset({
-        pacienteId: sessao.pacienteId,
+        pacienteId: String(sessao.pacienteId),
         data: sessao.data,
         horario: sessao.horario,
         duracaoMinutos: duracaoStr,
@@ -210,11 +210,11 @@ export function ModalSessaoForm({
     const lista = consultaPacientes.data?.content ?? [];
     if (
       sessao &&
-      !lista.some((p) => p.id === sessao.pacienteId)
+      !lista.some((p) => String(p.id) === String(sessao.pacienteId))
     ) {
       return [
         {
-          id: sessao.pacienteId,
+          id: String(sessao.pacienteId),
           nome: sessao.pacienteNome,
           cpf: "",
           telefone: "",
