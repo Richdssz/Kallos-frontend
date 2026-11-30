@@ -5,7 +5,6 @@ import Image from "next/image";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { ImagePlus, Loader2, Save, Trash2 } from "lucide-react";
-import { KallosLogo } from "@/components/KallosLogo";
 import {
   useAtualizarConsultorio,
   useConsultorio,
@@ -359,7 +358,7 @@ export function FormularioConsultorio() {
                 className="object-contain p-2"
               />
             ) : (
-              <KallosLogo className="h-12 w-12" variant="dark" />
+              <Image src="/logo-kallos.png" alt="Logo Kallos" width={72} height={48} className="object-contain" />
             )}
           </div>
 
