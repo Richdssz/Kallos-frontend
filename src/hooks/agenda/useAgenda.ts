@@ -13,6 +13,7 @@ import {
   atualizarSessao,
   cancelarSessao,
   concluirSessao,
+  excluirSessao,
   listarSessoesSemana,
 } from "@/services/agenda/sessoesService";
 import { ApiError } from "@/services/api";
@@ -128,6 +129,20 @@ export function useConcluirSessao() {
         "sucesso",
         "Consulta concluída! Agora elegível para registro no Prontuário."
       );
+    },
+  });
+}
+
+// Exclusão física segura de sessão Agendada ou Cancelada sem evolução (DELETE /api/sessoes/{id}).
+export function useExcluirSessao() {
+  const queryClient = useQueryClient();
+  const mostrarNotificacao = useUiStore((s) => s.mostrarNotificacao);
+
+  return useMutation({
+    mutationFn: (id: string) => excluirSessao(id),
+    onSuccess: () => {
+      invalidarConsultasRelacionadas(queryClient);
+      mostrarNotificacao("sucesso", "Sessão excluída permanentemente.");
     },
   });
 }

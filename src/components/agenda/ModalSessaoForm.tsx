@@ -11,6 +11,7 @@ import {
   Info,
   Loader2,
   MapPin,
+  Trash2,
   Video,
   X,
   XCircle,
@@ -20,6 +21,7 @@ import {
   useAtualizarSessao,
   useCancelarSessao,
   useConcluirSessao,
+  useExcluirSessao,
   useFeriadosAno,
 } from "@/hooks/agenda/useAgenda";
 import { usePacientes } from "@/hooks/pacientes/usePacientes";
@@ -71,6 +73,7 @@ export function ModalSessaoForm({
   const [erroGeral, setErroGeral] = useState<string | null>(null);
   const [confirmandoCancelamento, setConfirmandoCancelamento] = useState(false);
   const [erroCancelamento, setErroCancelamento] = useState<string | null>(null);
+  const [confirmandoExclusao, setConfirmandoExclusao] = useState(false);
 
   const consultaPacientes = usePacientes({
     status: "Ativo",
@@ -82,12 +85,14 @@ export function ModalSessaoForm({
   const atualizarMutation = useAtualizarSessao();
   const cancelarMutation = useCancelarSessao();
   const concluirMutation = useConcluirSessao();
+  const excluirMutation = useExcluirSessao();
 
   const processando =
     agendarMutation.isPending ||
     atualizarMutation.isPending ||
     cancelarMutation.isPending ||
-    concluirMutation.isPending;
+    concluirMutation.isPending ||
+    excluirMutation.isPending;
 
   const {
     register,
@@ -118,6 +123,7 @@ export function ModalSessaoForm({
     setErroGeral(null);
     setErroCancelamento(null);
     setConfirmandoCancelamento(false);
+    setConfirmandoExclusao(false);
 
     if (sessao) {
       const duracaoStr = ["30", "45", "50", "60", "90"].includes(
@@ -227,6 +233,9 @@ export function ModalSessaoForm({
   const podeConcluirOuCancelar =
     Boolean(sessao) &&
     (sessao?.status === "Agendada" || sessao?.status === "EmAndamento");
+  const podeExcluir =
+    Boolean(sessao) &&
+    (sessao?.status === "Agendada" || sessao?.status === "Cancelada");
 
   const onSubmit = async (dados: SessaoFormData) => {
     setErroGeral(null);
@@ -332,6 +341,23 @@ export function ModalSessaoForm({
         erro instanceof Error
           ? erro.message
           : "Não foi possível cancelar a consulta."
+      );
+    }
+  };
+
+  const lidarConfirmarExclusao = async () => {
+    if (!sessao) return;
+    setErroGeral(null);
+    try {
+      await excluirMutation.mutateAsync(sessao.id);
+      setConfirmandoExclusao(false);
+      onFechar();
+    } catch (erro) {
+      setConfirmandoExclusao(false);
+      setErroGeral(
+        erro instanceof Error
+          ? erro.message
+          : "Não foi possível excluir a sessão."
       );
     }
   };
@@ -798,35 +824,77 @@ export function ModalSessaoForm({
           </form>
 
           {/* Rodapé */}
-          <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-[#E6ECE2] bg-[#FAF6F2]/70 px-6 py-4">
-            <button
-              type="button"
-              disabled={processando}
-              onClick={onFechar}
-              className="rounded-lg border border-[#E6ECE2] bg-white px-4 py-2 text-sm font-medium text-[#1D2C20] transition-colors hover:bg-[#FAF6F2] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#334936]"
-            >
-              {sessaoCancelada ? "Fechar" : "Cancelar"}
-            </button>
+          <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-[#E6ECE2] bg-[#FAF6F2]/70 px-6 py-4">
+            <div>
+              {podeExcluir &&
+                (confirmandoExclusao ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-medium text-red-700">
+                      Excluir permanentemente?
+                    </span>
+                    <button
+                      type="button"
+                      disabled={processando}
+                      onClick={lidarConfirmarExclusao}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-red-700 disabled:opacity-50"
+                    >
+                      {excluirMutation.isPending && (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                      )}
+                      <span>Confirmar exclusão</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={processando}
+                      onClick={() => setConfirmandoExclusao(false)}
+                      className="rounded-lg border border-[#E6ECE2] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1D2C20] hover:bg-[#FAF6F2] disabled:opacity-50"
+                    >
+                      Voltar
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={processando}
+                    onClick={() => setConfirmandoExclusao(true)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-2 text-xs font-semibold text-red-700 transition-colors hover:bg-red-50 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                    <span>Excluir sessão</span>
+                  </button>
+                ))}
+            </div>
 
-            {!sessaoCancelada && (
+            <div className="flex flex-wrap items-center justify-end gap-2.5">
               <button
-                type="submit"
-                form="form-sessao-agenda"
-                disabled={processando || pacientesDisponiveis.length === 0}
-                className="inline-flex items-center gap-2 rounded-lg bg-[#334936] px-4 py-2 text-sm font-medium text-[#FAF6F2] transition-all duration-150 ease-out hover:-translate-y-[1px] hover:bg-[#1D2C20] active:translate-y-0 active:scale-[0.98] motion-reduce:transform-none disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#334936]"
+                type="button"
+                disabled={processando}
+                onClick={onFechar}
+                className="rounded-lg border border-[#E6ECE2] bg-white px-4 py-2 text-sm font-medium text-[#1D2C20] transition-colors hover:bg-[#FAF6F2] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#334936]"
               >
-                {(agendarMutation.isPending || atualizarMutation.isPending) && (
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                )}
-                <span>
-                  {agendarMutation.isPending || atualizarMutation.isPending
-                    ? "Salvando..."
-                    : modoEdicao
-                      ? "Salvar alterações"
-                      : "Confirmar agendamento"}
-                </span>
+                {sessaoCancelada ? "Fechar" : "Cancelar"}
               </button>
-            )}
+
+              {!sessaoCancelada && (
+                <button
+                  type="submit"
+                  form="form-sessao-agenda"
+                  disabled={processando || pacientesDisponiveis.length === 0}
+                  className="inline-flex items-center gap-2 rounded-lg bg-[#334936] px-4 py-2 text-sm font-medium text-[#FAF6F2] transition-all duration-150 ease-out hover:-translate-y-[1px] hover:bg-[#1D2C20] active:translate-y-0 active:scale-[0.98] motion-reduce:transform-none disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#334936]"
+                >
+                  {(agendarMutation.isPending || atualizarMutation.isPending) && (
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  )}
+                  <span>
+                    {agendarMutation.isPending || atualizarMutation.isPending
+                      ? "Salvando..."
+                      : modoEdicao
+                        ? "Salvar alterações"
+                        : "Confirmar agendamento"}
+                  </span>
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </div>

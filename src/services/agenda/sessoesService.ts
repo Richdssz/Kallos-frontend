@@ -249,3 +249,26 @@ export async function concluirSessao(id: string): Promise<SessaoResponseDTO> {
     method: "PATCH",
   });
 }
+
+// DELETE /api/sessoes/{id} (exclusão física segura para sessões Agendada ou Cancelada sem evolução)
+export async function excluirSessao(id: string): Promise<void> {
+  if (USAR_MOCK) {
+    const indice = bancoSessoesMock.findIndex((s) => s.id === id);
+    if (indice === -1) {
+      throw new ApiError(404, "Sessão não encontrada.");
+    }
+    const atual = bancoSessoesMock[indice];
+    if (atual.status === "Concluida") {
+      throw new ApiError(
+        400,
+        "Somente sessões agendadas ou canceladas podem ser excluídas."
+      );
+    }
+    bancoSessoesMock.splice(indice, 1);
+    return;
+  }
+
+  await fetchApi<void>(`/sessoes/${id}`, {
+    method: "DELETE",
+  });
+}
