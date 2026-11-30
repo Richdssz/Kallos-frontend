@@ -258,41 +258,6 @@ export function ProntuarioPage({
           </div>
         )}
 
-        <section className="mt-6 rounded-2xl border border-salvia-claro bg-white px-6 py-4 shadow-xs">
-          <div className="flex items-center justify-between">
-            <h3 className="text-xs font-bold text-verde-profundo">
-              Fluxos e estados
-            </h3>
-            <span className="text-[11px] text-verde-acinzentado">Tela 06</span>
-          </div>
-
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                if (!pacienteId) selecionarPaciente(primeiroPacienteId);
-                abrirModalCid("principal");
-              }}
-              className="rounded-lg border border-salvia-claro bg-creme/60 px-3 py-1.5 text-xs text-verde-profundo hover:bg-salvia-claro/50 transition-colors cursor-pointer"
-            >
-              Buscar CID{" "}
-              <span className="fonte-codigo ml-1 text-[11px] text-verde-acinzentado">
-                RF-F21
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => selecionarPaciente(primeiroPacienteId)}
-              className="rounded-lg border border-salvia-claro bg-creme/60 px-3 py-1.5 text-xs text-verde-profundo hover:bg-salvia-claro/50 transition-colors cursor-pointer"
-            >
-              Editar registro clínico{" "}
-              <span className="fonte-codigo ml-1 text-[11px] text-verde-acinzentado">
-                RF-F22
-              </span>
-            </button>
-          </div>
-        </section>
       </div>
 
       <ModalBuscaCid
