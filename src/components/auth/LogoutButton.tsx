@@ -4,18 +4,21 @@
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuthStore } from "@/store/auth/authStore";
+import { useAuthStore as usePainelAuthStore } from "@/store/painel/authStore";
 import { supabase } from "@/services/supabaseClient";
 
 export default function LogoutButton() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const logout = useAuthStore((state) => state.logout);
+  const encerrarSessaoPainel = usePainelAuthStore((state) => state.encerrarSessao);
 
   async function handleLogout() {
     try {
       await supabase?.auth.signOut({ scope: "local" });
     } finally {
       logout();
+      encerrarSessaoPainel();
       queryClient.clear();
 
       document.cookie =

@@ -4,6 +4,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -16,6 +17,11 @@ import {
   User,
   IdentificationCard,
 } from "@phosphor-icons/react";
+import { ApiError, fetchApi } from "@/services/api";
+import { supabase } from "@/services/supabaseClient";
+import { buscarUsuarioAtual } from "@/services/auth/usuarioApi";
+import { useAuthStore as useSessaoAuthStore } from "@/store/auth/authStore";
+import { useAuthStore as usePainelAuthStore } from "@/store/painel/authStore";
 
 // Regras de validação do formulário
 const cadastroSchema = z.object({
@@ -46,7 +52,15 @@ const cadastroSchema = z.object({
 type CadastroData = z.infer<typeof cadastroSchema>;
 
 export default function CriarContaPage() {
+  const router = useRouter();
+  const iniciarSessao = useSessaoAuthStore((state) => state.login);
+  const definirUsuarioReal = usePainelAuthStore(
+    (state) => state.definirUsuarioReal,
+  );
   const [senhaVisivel, setSenhaVisivel] = useState(false);
+  const [enviando, setEnviando] = useState(false);
+  const [erroEnvio, setErroEnvio] = useState("");
+  const [cadastroConcluido, setCadastroConcluido] = useState(false);
 
   const {
     register,
@@ -84,14 +98,56 @@ export default function CriarContaPage() {
     });
   }
 
-  // Por enquanto, somente validamos o formulário.
-  // A integração com a API será feita após conhecermos seu contrato.
-  function handleCadastro(data: CadastroData) {
-    console.log("Formulário validado:", {
-      nome: data.nome,
-      crp: data.crp,
-      email: data.email,
-    });
+  async function handleCadastro(data: CadastroData) {
+    setEnviando(true);
+    setErroEnvio("");
+
+    try {
+      await fetchApi("/usuarios/cadastro", {
+        method: "POST",
+        body: JSON.stringify(data),
+      });
+
+      if (!supabase) {
+        throw new Error("A configuração do Supabase não foi encontrada.");
+      }
+
+      const { data: sessao, error: erroLogin } =
+        await supabase.auth.signInWithPassword({
+          email: data.email.trim(),
+          password: data.senha,
+        });
+
+      if (erroLogin || !sessao.session) {
+        throw new Error(
+          erroLogin?.message ??
+            "Conta criada, mas não foi possível iniciar a sessão automaticamente.",
+        );
+      }
+
+      const token = sessao.session.access_token;
+      const usuarioReal = await buscarUsuarioAtual(token);
+      definirUsuarioReal(usuarioReal);
+
+      const tempoExpiracao = sessao.session.expires_in ?? 3600;
+      const secure = window.location.protocol === "https:" ? "; Secure" : "";
+      document.cookie = `kallos-auth=true; Path=/; SameSite=Lax; Max-Age=${tempoExpiracao}${secure}`;
+      document.cookie = `kallos-token=${encodeURIComponent(token)}; Path=/; SameSite=Lax; Max-Age=${tempoExpiracao}${secure}`;
+      iniciarSessao(data.email.trim());
+      setCadastroConcluido(true);
+      router.replace("/painel");
+      router.refresh();
+    } catch (erro) {
+      setErroEnvio(
+        erro instanceof ApiError
+          ? erro.message
+          : erro instanceof Error
+            ? erro.message
+            : "Não foi possível criar a conta. Verifique sua conexão e tente novamente.",
+      );
+    } finally {
+      setEnviando(false);
+    }
   }
 
   return (
@@ -123,6 +179,18 @@ export default function CriarContaPage() {
           noValidate
           className="space-y-5"
         >
+          {erroEnvio && (
+            <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+              {erroEnvio}
+            </p>
+          )}
+
+          {cadastroConcluido && (
+            <p role="status" className="rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-800">
+              Conta criada. Abrindo seu painel.
+            </p>
+          )}
+
           {/* Nome completo */}
           <div>
             <label
@@ -277,9 +345,10 @@ export default function CriarContaPage() {
 
           <button
             type="submit"
+            disabled={enviando || cadastroConcluido}
             className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#28382c] py-3.5 font-semibold text-white transition hover:bg-[#486b4f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#486b4f]"
           >
-            Criar conta
+            {enviando ? "Criando conta..." : "Criar conta"}
             <ArrowRight size={20} aria-hidden="true" />
           </button>
         </form>

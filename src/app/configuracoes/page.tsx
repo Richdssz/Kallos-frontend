@@ -1,8 +1,8 @@
 "use client";
 
 import { ShieldCheck, Stethoscope } from "lucide-react";
-import { FormularioConsultorio } from "@/components/configuracoes/FormularioConsultorio";
-import { FormularioPerfil } from "@/components/configuracoes/FormularioPerfil";
+import { Info } from "lucide-react";
+import { PerfilContaAtual } from "@/components/configuracoes/PerfilContaAtual";
 import { useAuthStore } from "@/store/painel/authStore";
 
 export default function ConfiguracoesPage() {
@@ -54,9 +54,21 @@ export default function ConfiguracoesPage() {
         </div>
 
         {administrador ? (
-          <FormularioConsultorio />
+          <div
+            className="mt-6 flex items-start gap-3 text-sm text-verde-acinzentado"
+            role="status"
+          >
+            <Info
+              className="mt-0.5 h-4 w-4 shrink-0 text-verde-kallos"
+              aria-hidden="true"
+            />
+            <p>
+              Os dados do consultório serão exibidos aqui quando a API de
+              Configurações estiver disponível.
+            </p>
+          </div>
         ) : (
-          <FormularioPerfil />
+          <PerfilContaAtual />
         )}
       </section>
     </main>

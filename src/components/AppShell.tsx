@@ -9,6 +9,8 @@ import { useAuthStore as usePainelAuthStore } from "@/store/painel/authStore";
 import { useAuthStore as useSessionAuthStore } from "@/store/auth/authStore";
 import { useUIStore } from "@/store/painel/uiStore";
 import type { RotaNavegacao } from "@/types/painel/painel";
+import { buscarUsuarioAtual } from "@/services/auth/usuarioApi";
+import { USAR_LOGIN_MOCK } from "@/services/auth/loginMock";
 
 const ROTAS_PUBLICAS = ["/login", "/criar-conta", "/redefinir-senha"];
 
@@ -27,19 +29,31 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const encerrarSessaoPainel = usePainelAuthStore((s) => s.encerrarSessao);
   const definirPerfilPainel = usePainelAuthStore((s) => s.definirPerfil);
+  const definirUsuarioReal = usePainelAuthStore((s) => s.definirUsuarioReal);
   const logoutSessao = useSessionAuthStore((s) => s.logout);
   const limparNotificacao = useUIStore((s) => s.limparNotificacao);
 
   useEffect(() => {
-    const perfilCookie = document.cookie
-      .split("; ")
-      .find((item) => item.startsWith("kallos-perfil="))
-      ?.split("=")[1];
-
-    if (perfilCookie === "psicologo" || perfilCookie === "administrador") {
-      definirPerfilPainel(perfilCookie);
+    if (USAR_LOGIN_MOCK) {
+      const perfilCookie = document.cookie.split("; ")
+        .find((item) => item.startsWith("kallos-perfil="))?.split("=")[1];
+      if (perfilCookie === "psicologo" || perfilCookie === "administrador") {
+        definirPerfilPainel(perfilCookie);
+      }
+      return;
     }
-  }, [definirPerfilPainel]);
+    const temToken = document.cookie.split("; ").some((item) => item.startsWith("kallos-token="));
+    if (!temToken) {
+      encerrarSessaoPainel();
+      return;
+    }
+    buscarUsuarioAtual().then(definirUsuarioReal).catch(() => {
+      document.cookie = "kallos-auth=; Path=/; Max-Age=0; SameSite=Lax";
+      document.cookie = "kallos-token=; Path=/; Max-Age=0; SameSite=Lax";
+      encerrarSessaoPainel();
+      router.replace("/login");
+    });
+  }, [definirPerfilPainel, definirUsuarioReal, encerrarSessaoPainel, router]);
 
   if (ROTAS_PUBLICAS.some((rota) => pathname.startsWith(rota))) {
     return <>{children}</>;

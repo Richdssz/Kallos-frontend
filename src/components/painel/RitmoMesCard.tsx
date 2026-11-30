@@ -108,7 +108,7 @@ export function RitmoMesCard({
   );
 
   const sinalVariacao =
-    ritmo.variacaoMesAnteriorPercentual >= 0 ? '+' : '';
+    (ritmo.variacaoMesAnteriorPercentual ?? 0) >= 0 ? '+' : '';
 
   return (
     <section
@@ -124,8 +124,7 @@ export function RitmoMesCard({
             {ritmo.mesReferencia}
             <span aria-hidden="true"> · </span>
             <span className="font-medium text-[#334936]">
-              {sinalVariacao}
-              {ritmo.variacaoMesAnteriorPercentual}% vs. mês anterior
+              {ritmo.variacaoMesAnteriorPercentual === null ? "Sem comparação com o mês anterior" : `${sinalVariacao}${ritmo.variacaoMesAnteriorPercentual}% vs. mês anterior`}
             </span>
           </p>
         </div>

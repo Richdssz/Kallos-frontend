@@ -45,10 +45,7 @@ export function PainelGeralPage() {
   const queryClient = useQueryClient();
   const usuario = useAuthStore((s) => s.usuario);
   const perfil = useAuthStore((s) => s.perfil);
-  const definirPerfil = useAuthStore((s) => s.definirPerfil);
 
-  const painelModo = useUIStore((s) => s.painelModo);
-  const setPainelModo = useUIStore((s) => s.setPainelModo);
   const modoPrivacidade = useUIStore((s) => s.modoPrivacidade);
   const alternarModoPrivacidade = useUIStore((s) => s.alternarModoPrivacidade);
   const notificacao = useUIStore((s) => s.notificacao);
@@ -61,50 +58,37 @@ export function PainelGeralPage() {
   const [rotaModal, setRotaModal] = useState<DestinoNavegacao | null>(null);
 
   const psicologoId = perfil === 'psicologo' ? (usuario?.id ?? '') : '';
-  const consultasAtivas = Boolean(psicologoId) && painelModo !== 'carregando';
+  const consultasAtivas = Boolean(psicologoId);
 
   const consultaIndicadores = useQuery({
-    queryKey: ['indicadores', psicologoId, painelModo],
-    queryFn: () => buscarIndicadores(psicologoId, painelModo),
+    queryKey: ['indicadores', psicologoId],
+    queryFn: () => buscarIndicadores(),
     enabled: consultasAtivas,
     retry: false,
   });
 
   const consultaSessoesHoje = useQuery({
-    queryKey: ['sessoes-hoje', psicologoId, painelModo],
-    queryFn: () => buscarSessoesHoje(psicologoId, painelModo),
+    queryKey: ['sessoes-hoje', psicologoId],
+    queryFn: () => buscarSessoesHoje(),
     enabled: consultasAtivas,
     retry: false,
   });
 
   const consultaRitmoMes = useQuery({
-    queryKey: ['ritmo-mes', psicologoId, painelModo],
-    queryFn: () => buscarRitmoMes(psicologoId, painelModo),
+    queryKey: ['ritmo-mes', psicologoId],
+    queryFn: () => buscarRitmoMes(),
     enabled: consultasAtivas,
     retry: false,
   });
 
-  const carregandoIndicadores =
-    painelModo === 'carregando' ||
-    consultaIndicadores.isPending ||
-    consultaIndicadores.isFetching;
-  const carregandoSessoes =
-    painelModo === 'carregando' ||
-    consultaSessoesHoje.isPending ||
-    consultaSessoesHoje.isFetching;
-  const carregandoRitmo =
-    painelModo === 'carregando' ||
-    consultaRitmoMes.isPending ||
-    consultaRitmoMes.isFetching;
+  const carregandoIndicadores = consultaIndicadores.isPending || consultaIndicadores.isFetching;
+  const carregandoSessoes = consultaSessoesHoje.isPending || consultaSessoesHoje.isFetching;
+  const carregandoRitmo = consultaRitmoMes.isPending || consultaRitmoMes.isFetching;
 
   const carregandoAlgum =
     carregandoIndicadores || carregandoSessoes || carregandoRitmo;
 
-  const erroTotal =
-    painelModo === 'erro' ||
-    (consultaIndicadores.isError &&
-      consultaSessoesHoje.isError &&
-      consultaRitmoMes.isError);
+  const erroTotal = consultaIndicadores.isError && consultaSessoesHoje.isError && consultaRitmoMes.isError;
 
   const ultimaAtualizacaoTimestamp = Math.max(
     consultaIndicadores.dataUpdatedAt,
@@ -114,13 +98,6 @@ export function PainelGeralPage() {
   const horarioAtualizado = formatarHoraAtualizacao(ultimaAtualizacaoTimestamp);
 
   const lidarAtualizar = async () => {
-    if (
-      painelModo === 'erro' ||
-      painelModo === 'erro_parcial' ||
-      painelModo === 'carregando'
-    ) {
-      setPainelModo('padrao');
-    }
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ['indicadores'] }),
       queryClient.invalidateQueries({ queryKey: ['sessoes-hoje'] }),
@@ -134,14 +111,10 @@ export function PainelGeralPage() {
   };
 
   const lidarTentarBloco = async (chave: 'indicadores' | 'sessoes-hoje' | 'ritmo-mes') => {
-    if (painelModo === 'erro_parcial' || painelModo === 'erro') {
-      setPainelModo('padrao');
-    }
     await queryClient.invalidateQueries({ queryKey: [chave] });
   };
 
   const lidarTentarNovamenteTotal = async () => {
-    setPainelModo('padrao');
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ['indicadores'] }),
       queryClient.invalidateQueries({ queryKey: ['sessoes-hoje'] }),
@@ -269,13 +242,13 @@ export function PainelGeralPage() {
                   <button
                     type="button"
                     onClick={lidarAtualizar}
-                    disabled={carregandoAlgum && painelModo !== 'carregando'}
+                    disabled={carregandoAlgum}
                     className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#E6ECE2] bg-white px-3.5 text-sm font-medium whitespace-nowrap text-[#1D2C20] transition-colors hover:border-[#ACBFA9] hover:bg-[#E6ECE2]/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#334936] disabled:opacity-60"
                     title="Recarregar consultas do painel"
                   >
                     <RefreshCw
                       className={`h-4 w-4 text-[#334936] ${
-                        carregandoAlgum && painelModo !== 'carregando'
+                        carregandoAlgum
                           ? 'animate-spin'
                           : ''
                       }`}
@@ -326,13 +299,6 @@ export function PainelGeralPage() {
                 </div>
 
                 <div className="flex shrink-0 flex-wrap items-center gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => definirPerfil('psicologo')}
-                    className="rounded-lg border border-[#E6ECE2] bg-[#FAF6F2] px-4 py-2 text-sm font-medium whitespace-nowrap text-[#1D2C20] transition-colors hover:border-[#ACBFA9] hover:bg-[#E6ECE2]/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#334936]"
-                  >
-                    Visualizar como psicólogo
-                  </button>
                   <button
                     type="button"
                     onClick={() =>

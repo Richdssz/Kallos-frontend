@@ -22,6 +22,9 @@ export function obterSnapshotSessoesMock(): SessaoResponseDTO[] {
   return structuredClone(ordenarSessoes(bancoSessoesMock));
 }
 
+function normalizarSessao(sessao: SessaoResponseDTO): SessaoResponseDTO {
+  return { ...sessao, id: String(sessao.id), pacienteId: String(sessao.pacienteId), psicologoId: String(sessao.psicologoId) };
+}
 function ordenarSessoes(lista: SessaoResponseDTO[]): SessaoResponseDTO[] {
   return [...lista].sort((a, b) => {
     const compData = a.data.localeCompare(b.data);
@@ -57,7 +60,7 @@ export async function listarSessoesSemana(
   const lista = await fetchApi<SessaoResponseDTO[]>(
     `/sessoes?${params.toString()}`
   );
-  return ordenarSessoes(lista);
+  return ordenarSessoes(lista.map(normalizarSessao));
 }
 
 // POST /api/sessoes
@@ -118,10 +121,9 @@ export async function agendarSessao(
     return structuredClone(nova);
   }
 
-  return fetchApi<SessaoResponseDTO>("/sessoes", {
-    method: "POST",
-    body: JSON.stringify(dto),
-  });
+  return normalizarSessao(await fetchApi<SessaoResponseDTO>("/sessoes", {
+    method: "POST", body: JSON.stringify(dto),
+  }));
 }
 
 // PUT /api/sessoes/{id}
@@ -184,14 +186,13 @@ export async function atualizarSessao(
     return structuredClone(atualizada);
   }
 
-  return fetchApi<SessaoResponseDTO>(`/sessoes/${id}`, {
-    method: "PUT",
-    body: JSON.stringify(dto),
-  });
+  return normalizarSessao(await fetchApi<SessaoResponseDTO>(`/sessoes/${id}`, {
+    method: "PUT", body: JSON.stringify(dto),
+  }));
 }
 
-// PATCH /api/sessoes/{id}/cancelar (preserva o registro com status Cancelada)
-export async function cancelarSessao(id: string): Promise<SessaoResponseDTO> {
+// DELETE /api/sessoes/{id} (preserva o registro com status Cancelada)
+export async function cancelarSessao(id: string): Promise<void> {
   if (USAR_MOCK) {
     const indice = bancoSessoesMock.findIndex((s) => s.id === id);
     if (indice === -1) {
@@ -212,11 +213,11 @@ export async function cancelarSessao(id: string): Promise<SessaoResponseDTO> {
     };
 
     bancoSessoesMock[indice] = cancelada;
-    return structuredClone(cancelada);
+    return;
   }
 
-  return fetchApi<SessaoResponseDTO>(`/sessoes/${id}/cancelar`, {
-    method: "PATCH",
+  await fetchApi<void>(`/sessoes/${id}`, {
+    method: "DELETE",
   });
 }
 
@@ -245,7 +246,7 @@ export async function concluirSessao(id: string): Promise<SessaoResponseDTO> {
     return structuredClone(concluida);
   }
 
-  return fetchApi<SessaoResponseDTO>(`/sessoes/${id}/concluir`, {
+  return normalizarSessao(await fetchApi<SessaoResponseDTO>(`/sessoes/${id}/concluir`, {
     method: "PATCH",
-  });
+  }));
 }

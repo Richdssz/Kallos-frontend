@@ -2,8 +2,10 @@
 import { NextRequest, NextResponse } from "next/server";
 
 export function middleware(request: NextRequest) {
-  const autenticado =
-    request.cookies.get("kallos-auth")?.value === "true";
+  const modoTeste = process.env.NEXT_PUBLIC_USAR_LOGIN_MOCK === "true" ||
+    !process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const autenticado = request.cookies.get("kallos-auth")?.value === "true" &&
+    (modoTeste || Boolean(request.cookies.get("kallos-token")?.value));
 
   const caminho = request.nextUrl.pathname;
 

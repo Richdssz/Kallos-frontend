@@ -69,9 +69,8 @@ export async function listarPacientes(
   params.set("page", String(page));
   params.set("size", String(size));
 
-  return fetchApi<PaginaResponse<PacienteResumoDTO>>(
-    `/pacientes?${params.toString()}`
-  );
+  const pagina = await fetchApi<PaginaResponse<PacienteResumoDTO>>(`/pacientes?${params.toString()}`);
+  return { ...pagina, content: pagina.content.map((p) => ({ ...p, id: String(p.id) })) };
 }
 
 // GET /api/pacientes/{id}
@@ -86,7 +85,8 @@ export async function buscarPacientePorId(
     return structuredClone(encontrado);
   }
 
-  return fetchApi<PacienteResponseDTO>(`/pacientes/${id}`);
+  const paciente = await fetchApi<PacienteResponseDTO>(`/pacientes/${id}`);
+  return { ...paciente, id: String(paciente.id) };
 }
 
 // GET /api/pacientes/{id}/sessoes
@@ -97,7 +97,22 @@ export async function listarSessoesPaciente(
     return SESSOES_POR_PACIENTE_MOCK[id] ?? [];
   }
 
-  return fetchApi<SessaoPacienteDTO[]>(`/pacientes/${id}/sessoes`);
+  const sessoes = await fetchApi<Array<{ id: number; data: string; horario: string; duracaoMinutos: number; modalidade: "Presencial" | "Online"; status: SessaoPacienteDTO["status"]; valor: number; statusPagamento: "Pendente" | "Pago" }>>(`/pacientes/${id}/sessoes`);
+  return sessoes.map((sessao) => {
+    const inicioEm = `${sessao.data}T${sessao.horario}:00`;
+    const fimEm = new Date(new Date(inicioEm).getTime() + sessao.duracaoMinutos * 60000).toISOString();
+    return {
+      id: String(sessao.id),
+      data: sessao.data,
+      horario: sessao.horario,
+      inicioEm,
+      fimEm,
+      modalidade: sessao.modalidade,
+      status: sessao.status,
+      valor: sessao.valor,
+      statusPagamento: sessao.statusPagamento,
+    };
+  });
 }
 
 // POST /api/pacientes

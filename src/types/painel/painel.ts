@@ -39,7 +39,6 @@ export interface IndicadoresPsicologo {
   atendimentosHojeRealizados: number;
   atendimentosHojePrevistos: number;
   prontuariosAtualizados7Dias: number;
-  evolucoesPendentes: number;
 }
 
 export interface SessaoHoje {
@@ -48,7 +47,6 @@ export interface SessaoHoje {
   duracaoMinutos: number;
   pacienteId: string;
   pacienteNome: string;
-  tipoAtendimento: string;
   modalidade: ModalidadeSessao;
   status: StatusSessao;
 }
@@ -67,8 +65,8 @@ export interface RitmoMes {
   totalConcluidas: number;
   totalPendentes: number;
   mediaSemanal: number;
-  variacaoMesAnteriorPercentual: number;
-  semanaPicoLabel: string;
+  variacaoMesAnteriorPercentual: number | null;
+  semanaPicoLabel: string | null;
   semanaPicoQuantidade: number;
 }
 
