@@ -2,7 +2,6 @@ import { ApiError, fetchApi } from "@/services/api";
 import {
   buscarPacientePorId,
   listarPacientes,
-  listarSessoesPaciente,
 } from "@/services/pacientes/pacientesService";
 import {
   CATALOGO_CID,
@@ -41,6 +40,20 @@ interface EvolucaoApiDTO {
 
 interface PaginaApi<T> {
   content: T[];
+}
+
+interface SessaoProntuarioApiDTO {
+  id: number | string;
+  psicologoId?: number | null;
+  data?: string | null;
+  horario?: string | null;
+  inicioEm?: string | null;
+  modalidade: string;
+  status: string;
+}
+
+interface UsuarioMeApiDTO {
+  psicologoId?: number | null;
 }
 
 export interface PacienteOpcao {
@@ -140,10 +153,11 @@ export async function buscarProntuario(
     };
   }
 
-  const [dto, pacienteInfo, sessoesPaciente] = await Promise.all([
+  const [dto, pacienteInfo, sessoesPaciente, usuarioAtual] = await Promise.all([
     fetchApi<ProntuarioApiDTO>(`/prontuarios/paciente/${pacienteId}`),
     buscarPacientePorId(pacienteId).catch(() => null),
-    listarSessoesPaciente(pacienteId).catch(() => []),
+    fetchApi<SessaoProntuarioApiDTO[]>(`/pacientes/${pacienteId}/sessoes`).catch(() => []),
+    fetchApi<UsuarioMeApiDTO>("/usuarios/me").catch(() => null),
   ]);
 
   const paginaEvolucoes = await fetchApi<PaginaApi<EvolucaoApiDTO>>(
@@ -154,11 +168,20 @@ export async function buscarProntuario(
     sessoesPaciente.map((s) => [String(s.id), s]),
   );
 
+  const psicologoLogadoId = usuarioAtual?.psicologoId ?? null;
+
   const sessoesConcluidas: SessaoConcluidaOpcao[] = sessoesPaciente
-    .filter((s) => s.status.toUpperCase() === "CONCLUIDA")
+    .filter((s) => {
+      const concluida = s.status.toUpperCase() === "CONCLUIDA";
+      const pertenceAoPsicologo =
+        psicologoLogadoId === null ||
+        s.psicologoId == null ||
+        Number(s.psicologoId) === Number(psicologoLogadoId);
+      return concluida && pertenceAoPsicologo;
+    })
     .map((s) => {
-      const hora = formatarHorario(s.inicioEm);
-      const dataFmt = formatarDataCurta(s.inicioEm);
+      const dataFmt = formatarDataCurta(s.data ?? s.inicioEm);
+      const hora = s.horario?.trim() || formatarHorario(s.inicioEm);
       return {
         id: String(s.id),
         rotulo: `Sessão #${s.id} · ${dataFmt}${hora ? ` às ${hora}` : ""} (${s.modalidade})`,
