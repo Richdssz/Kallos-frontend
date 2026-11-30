@@ -23,6 +23,7 @@ function LoginContent() {
   const router = useRouter();
   const login = useAuthStore((state) => state.login);
   const definirPerfil = usePainelAuthStore((state) => state.definirPerfil);
+  const definirUsuarioReal = usePainelAuthStore((state) => state.definirUsuarioReal);
 
   const rotaAnterior = searchParams.get("next");
 
@@ -139,6 +140,9 @@ function LoginContent() {
       }
 
       const token = data.session.access_token;
+      const { buscarUsuarioAtual } = await import("@/services/auth/usuarioApi");
+      const usuarioReal = await buscarUsuarioAtual(token);
+      definirUsuarioReal(usuarioReal);
       const tempoExpiracao = data.session.expires_in ?? 3600;
       registrarSessao(undefined, tempoExpiracao);
       document.cookie = `kallos-token=${encodeURIComponent(token)}; Path=/; SameSite=Lax; Max-Age=${tempoExpiracao}${window.location.protocol === "https:" ? "; Secure" : ""}`;

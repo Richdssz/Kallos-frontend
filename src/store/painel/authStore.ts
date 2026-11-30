@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { UsuarioMeDTO } from '@/services/auth/usuarioApi';
 import type {
   PerfilAcesso,
   SituacaoSessaoAuth,
@@ -12,6 +13,7 @@ interface AuthState {
   encerrarSessao: () => void;
   restaurarSessao: () => void;
   definirPerfil: (perfil: PerfilAcesso) => void;
+  definirUsuarioReal: (dados: UsuarioMeDTO) => void;
   atualizarUsuario: (
     dados: Pick<
       UsuarioAutenticado,
@@ -39,9 +41,9 @@ const USUARIO_ADMINISTRADOR: UsuarioAutenticado = {
 };
 
 export const useAuthStore = create<AuthState>((set) => ({
-  usuario: USUARIO_PSICOLOGO,
+  usuario: null,
   perfil: 'psicologo',
-  situacao: 'autenticado',
+  situacao: 'encerrada',
   encerrarSessao: () =>
     set({
       usuario: null,
@@ -55,6 +57,18 @@ export const useAuthStore = create<AuthState>((set) => ({
           : USUARIO_PSICOLOGO,
       situacao: 'autenticado',
     })),
+  definirUsuarioReal: (dados) => set({
+    perfil: dados.papel === 'ADMIN' ? 'administrador' : 'psicologo',
+    situacao: 'autenticado',
+    usuario: {
+      id: String(dados.psicologoId ?? dados.id),
+      nome: dados.nome,
+      crp: dados.crp ?? '',
+      telefone: '',
+      email: dados.email,
+      especialidade: '',
+    },
+  }),
   definirPerfil: (perfil) =>
     set({
       perfil,
