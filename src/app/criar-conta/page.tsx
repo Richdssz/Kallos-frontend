@@ -120,7 +120,8 @@ export default function CriarContaPage() {
 
       if (erroLogin || !sessao.session) {
         throw new Error(
-          "Conta criada, mas não foi possível iniciar a sessão automaticamente.",
+          erroLogin?.message ??
+            "Conta criada, mas não foi possível iniciar a sessão automaticamente.",
         );
       }
 
@@ -140,7 +141,9 @@ export default function CriarContaPage() {
       setErroEnvio(
         erro instanceof ApiError
           ? erro.message
-          : "Não foi possível criar a conta. Verifique sua conexão e tente novamente.",
+          : erro instanceof Error
+            ? erro.message
+            : "Não foi possível criar a conta. Verifique sua conexão e tente novamente.",
       );
     } finally {
       setEnviando(false);
