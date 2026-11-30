@@ -191,7 +191,7 @@ export async function atualizarSessao(
   }));
 }
 
-// DELETE /api/sessoes/{id} (preserva o registro com status Cancelada)
+// PATCH /api/sessoes/{id}/cancelar (preserva o registro com status Cancelada)
 export async function cancelarSessao(id: string): Promise<void> {
   if (USAR_MOCK) {
     const indice = bancoSessoesMock.findIndex((s) => s.id === id);
@@ -216,8 +216,8 @@ export async function cancelarSessao(id: string): Promise<void> {
     return;
   }
 
-  await fetchApi<void>(`/sessoes/${id}`, {
-    method: "DELETE",
+  await fetchApi<void>(`/sessoes/${id}/cancelar`, {
+    method: "PATCH",
   });
 }
 
