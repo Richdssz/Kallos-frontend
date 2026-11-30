@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { Lock, Plus, Save } from "lucide-react";
-import { ProntuarioPaciente } from "@/mocks/prontuario/prontuario.mock";
+import type { ProntuarioPaciente } from "@/types/prontuario";
+import type { SessaoConcluidaOpcao } from "@/services/prontuario/prontuarioService";
 
 interface ProntuarioAbasCardProps {
   paciente: ProntuarioPaciente;
@@ -10,10 +11,11 @@ interface ProntuarioAbasCardProps {
   observacoes: string;
   salvando: boolean;
   registrandoEvolucao: boolean;
+  sessoesConcluidas: SessaoConcluidaOpcao[];
   onChangeAnamnese: (texto: string) => void;
   onChangeObservacoes: (texto: string) => void;
   onSalvar: () => void;
-  onRegistrarEvolucao: (resumo: string) => void;
+  onRegistrarEvolucao: (resumo: string, sessaoId: string) => void;
 }
 
 const ABAS = [
@@ -28,6 +30,7 @@ export function ProntuarioAbasCard({
   observacoes,
   salvando,
   registrandoEvolucao,
+  sessoesConcluidas,
   onChangeAnamnese,
   onChangeObservacoes,
   onSalvar,
@@ -35,10 +38,11 @@ export function ProntuarioAbasCard({
 }: ProntuarioAbasCardProps) {
   const [abaAtiva, setAbaAtiva] = useState<"anamnese" | "observacoes" | "evolucoes">("anamnese");
   const [novaEvolucao, setNovaEvolucao] = useState("");
+  const [sessaoId, setSessaoId] = useState("");
 
   function enviarEvolucao() {
-    if (!novaEvolucao.trim()) return;
-    onRegistrarEvolucao(novaEvolucao.trim());
+    if (!novaEvolucao.trim() || !sessaoId) return;
+    onRegistrarEvolucao(novaEvolucao.trim(), sessaoId);
     setNovaEvolucao("");
   }
 
@@ -146,8 +150,19 @@ export function ProntuarioAbasCard({
         <div className="mt-5 space-y-4">
           <div className="rounded-xl border border-salvia-claro bg-creme/40 p-3.5">
             <label className="block text-xs font-semibold text-verde-profundo">
-              Nova evolução (vinculada à última sessão concluída)
+              Nova evolução
             </label>
+            <select
+              value={sessaoId}
+              onChange={(e) => setSessaoId(e.target.value)}
+              aria-label="Sessão concluída"
+              className="mt-2 w-full rounded-lg border border-salvia-claro bg-white p-2.5 text-xs"
+            >
+              <option value="">Selecione uma sessão concluída</option>
+              {sessoesConcluidas.map((sessao) => (
+                <option key={sessao.id} value={sessao.id}>{sessao.rotulo}</option>
+              ))}
+            </select>
             <textarea
               rows={3}
               value={novaEvolucao}
@@ -157,7 +172,7 @@ export function ProntuarioAbasCard({
             />
             <button
               type="button"
-              disabled={registrandoEvolucao}
+              disabled={registrandoEvolucao || !sessaoId || !novaEvolucao.trim()}
               onClick={enviarEvolucao}
               className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-verde-kallos px-3 py-1.5 text-xs font-medium text-white hover:bg-verde-profundo disabled:opacity-60 transition-colors cursor-pointer"
             >

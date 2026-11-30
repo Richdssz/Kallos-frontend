@@ -1,16 +1,6 @@
-import { ApiError, fetchApi } from "@/services/api";
+import { fetchApi } from "@/services/api";
 import { listarPacientes } from "@/services/pacientes/pacientesService";
-import {
-  CATALOGO_CID,
-  EvolucaoClinica,
-  PACIENTES_PRONTUARIO,
-  ProntuarioPaciente,
-} from "@/mocks/prontuario/prontuario.mock";
-
-const bancoLocal: ProntuarioPaciente[] = PACIENTES_PRONTUARIO.map((item) => ({
-  ...item,
-  evolucoes: [...item.evolucoes],
-}));
+import type { EvolucaoClinica, ProntuarioPaciente } from "@/types/prontuario";
 
 interface ProntuarioApiDTO {
   id: number;
@@ -22,18 +12,32 @@ interface ProntuarioApiDTO {
   descricaoCidPrincipal: string | null;
   cidSecundario: string | null;
   descricaoCidSecundario: string | null;
-  atualizadoEm: string | null;
 }
 
-export interface PacienteOpcao {
-  id: string;
-  nome: string;
+interface EvolucaoApiDTO {
+  id: number;
+  prontuarioId: number;
+  sessaoId: number;
+  conteudo: string;
+  criadoEm: string;
 }
 
-export interface ProntuarioCompleto extends ProntuarioPaciente {
-  prontuarioId: string;
+interface Pagina<T> {
+  content: T[];
+  last: boolean;
 }
 
+interface SessaoApiDTO {
+  id: number;
+  data: string;
+  horario: string;
+  status: string;
+  psicologoId: number;
+}
+
+export interface PacienteOpcao { id: string; nome: string }
+export interface SessaoConcluidaOpcao { id: string; rotulo: string }
+export interface ProntuarioCompleto extends ProntuarioPaciente { prontuarioId: string }
 export interface DadosAtualizacaoProntuario {
   prontuarioId: string;
   anamnese: string;
@@ -44,176 +48,90 @@ export interface DadosAtualizacaoProntuario {
 
 function formatarDataCurta(dataIso?: string | null): string {
   if (!dataIso) return "—";
-  const texto = dataIso.split("T")[0];
-  const partes = texto.split("-");
-  if (partes.length !== 3) return dataIso;
-
-  const meses = [
-    "jan", "fev", "mar", "abr", "mai", "jun",
-    "jul", "ago", "set", "out", "nov", "dez",
-  ];
-  const mes = meses[Number(partes[1]) - 1] ?? partes[1];
-  return `${partes[2]} ${mes} ${partes[0]}`;
+  return new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short", year: "numeric", timeZone: "America/Sao_Paulo" }).format(new Date(dataIso));
 }
 
 function montarTextoCid(codigo?: string | null, descricao?: string | null): string {
   const cod = codigo?.trim() ?? "";
   const desc = descricao?.trim() ?? "";
-  if (cod && desc) return `${cod} — ${desc}`;
-  return cod || desc;
+  return cod && desc ? `${cod} — ${desc}` : cod || desc;
 }
 
 function separarTextoCid(texto: string): { codigo: string; descricao: string } {
   const limpo = texto.trim();
-  if (!limpo) return { codigo: "", descricao: "" };
-
   const partes = limpo.split(/\s*[—–-]\s*/);
-  if (partes.length >= 2) {
-    return {
-      codigo: partes[0].trim().slice(0, 12),
-      descricao: partes.slice(1).join(" - ").trim().slice(0, 240),
-    };
-  }
+  return partes.length >= 2
+    ? { codigo: partes[0].trim().slice(0, 12), descricao: partes.slice(1).join(" - ").trim().slice(0, 240) }
+    : { codigo: limpo.slice(0, 12), descricao: "" };
+}
 
-  return {
-    codigo: limpo.slice(0, 12),
-    descricao: "",
-  };
+async function listarEvolucoes(prontuarioId: number): Promise<EvolucaoApiDTO[]> {
+  const resultado: EvolucaoApiDTO[] = [];
+  let pagina = 0;
+  while (true) {
+    const resposta = await fetchApi<Pagina<EvolucaoApiDTO>>(`/evolucoes?prontuarioId=${prontuarioId}&page=${pagina}&size=100`);
+    resultado.push(...resposta.content);
+    if (resposta.last) return resultado;
+    pagina++;
+  }
+}
+
+function converterEvolucao(dto: EvolucaoApiDTO): EvolucaoClinica {
+  return { id: String(dto.id), data: formatarDataCurta(dto.criadoEm), sessao: `Sessão #${dto.sessaoId}`, resumo: dto.conteudo };
 }
 
 export async function listarPacientesParaProntuario(): Promise<PacienteOpcao[]> {
-  try {
-    const pagina = await listarPacientes({ page: 0, size: 100 });
-    return pagina.content.map((p) => ({
-      id: String(p.id),
-      nome: p.nome,
-    }));
-  } catch {
-    return bancoLocal.map((p) => ({
-      id: p.id,
-      nome: p.nome,
-    }));
-  }
+  const pagina = await listarPacientes({ page: 0, size: 100 });
+  return pagina.content.map((p) => ({ id: String(p.id), nome: p.nome }));
 }
 
-export async function buscarProntuario(
+export async function buscarSessoesConcluidas(
   pacienteId: string,
-  nomePaciente = "",
-): Promise<ProntuarioCompleto> {
-  try {
-    const dto = await fetchApi<ProntuarioApiDTO>(
-      `/prontuarios/paciente/${pacienteId}`,
-    );
-
-    const mockExistente = bancoLocal.find((p) => p.id === pacienteId);
-
-    return {
-      id: String(dto.pacienteId),
-      prontuarioId: String(dto.id),
-      nome: nomePaciente || mockExistente?.nome || `Paciente #${dto.pacienteId}`,
-      dataAbertura: formatarDataCurta(dto.abertoEm),
-      ultimaEvolucao: formatarDataCurta(dto.atualizadoEm ?? dto.abertoEm),
-      anamnese: dto.anamnese ?? "",
-      observacoes: dto.observacoesGerais ?? "",
-      cidPrincipal: montarTextoCid(dto.cidPrincipal, dto.descricaoCidPrincipal),
-      cidSecundario: montarTextoCid(dto.cidSecundario, dto.descricaoCidSecundario),
-      evolucoes: mockExistente?.evolucoes ?? [],
-    };
-  } catch (erro) {
-    if (erro instanceof ApiError && erro.status === 403) {
-      throw erro;
-    }
-
-    const encontrado = bancoLocal.find((p) => p.id === pacienteId);
-    if (!encontrado) {
-      throw new Error("Prontuário não encontrado para este paciente.");
-    }
-    return {
-      ...encontrado,
-      prontuarioId: encontrado.id,
-      evolucoes: [...encontrado.evolucoes],
-    };
-  }
+  psicologoId: string,
+): Promise<SessaoConcluidaOpcao[]> {
+  const sessoes = await fetchApi<SessaoApiDTO[]>(`/pacientes/${pacienteId}/sessoes`);
+  return sessoes.filter(
+    (s) => s.status === "Concluida" && String(s.psicologoId) === psicologoId,
+  )
+    .map((s) => ({ id: String(s.id), rotulo: `${s.data} às ${s.horario} · Sessão #${s.id}` }));
 }
 
-export async function atualizarProntuario(
-  pacienteId: string,
-  dados: DadosAtualizacaoProntuario,
-): Promise<void> {
+export async function buscarProntuario(pacienteId: string, nomePaciente = ""): Promise<ProntuarioCompleto> {
+  const dto = await fetchApi<ProntuarioApiDTO>(`/prontuarios/paciente/${pacienteId}`);
+  const evolucoes = (await listarEvolucoes(dto.id)).sort((a, b) => b.criadoEm.localeCompare(a.criadoEm));
+  return {
+    id: String(dto.pacienteId), prontuarioId: String(dto.id),
+    nome: nomePaciente || `Paciente #${dto.pacienteId}`,
+    dataAbertura: formatarDataCurta(`${dto.abertoEm}T12:00:00-03:00`),
+    ultimaEvolucao: formatarDataCurta(evolucoes[0]?.criadoEm),
+    anamnese: dto.anamnese ?? "", observacoes: dto.observacoesGerais ?? "",
+    cidPrincipal: montarTextoCid(dto.cidPrincipal, dto.descricaoCidPrincipal),
+    cidSecundario: montarTextoCid(dto.cidSecundario, dto.descricaoCidSecundario),
+    evolucoes: evolucoes.map(converterEvolucao),
+  };
+}
+
+export async function atualizarProntuario(_pacienteId: string, dados: DadosAtualizacaoProntuario): Promise<void> {
   const principal = separarTextoCid(dados.cidPrincipal);
   const secundario = separarTextoCid(dados.cidSecundario);
-
-  try {
-    await fetchApi<ProntuarioApiDTO>(`/prontuarios/${dados.prontuarioId}`, {
-      method: "PUT",
-      body: JSON.stringify({
-        anamnese: dados.anamnese,
-        observacoesGerais: dados.observacoes,
-        cidPrincipal: principal.codigo,
-        descricaoCidPrincipal: principal.descricao,
-        cidSecundario: secundario.codigo,
-        descricaoCidSecundario: secundario.descricao,
-      }),
-    });
-  } catch (erro) {
-    if (erro instanceof ApiError && (erro.status === 403 || erro.status === 400)) {
-      throw erro;
-    }
-
-    const index = bancoLocal.findIndex((p) => p.id === pacienteId);
-    if (index === -1) {
-      throw new Error("Prontuário não encontrado.");
-    }
-
-    bancoLocal[index] = {
-      ...bancoLocal[index],
-      anamnese: dados.anamnese,
-      observacoes: dados.observacoes,
-      cidPrincipal: dados.cidPrincipal,
-      cidSecundario: dados.cidSecundario,
-    };
-  }
+  await fetchApi<ProntuarioApiDTO>(`/prontuarios/${dados.prontuarioId}`, {
+    method: "PUT",
+    body: JSON.stringify({
+      anamnese: dados.anamnese, observacoesGerais: dados.observacoes,
+      cidPrincipal: principal.codigo, descricaoCidPrincipal: principal.descricao,
+      cidSecundario: secundario.codigo, descricaoCidSecundario: secundario.descricao,
+    }),
+  });
 }
 
-export async function registrarEvolucao(
-  pacienteId: string,
-  prontuarioId: string,
-  resumo: string,
-): Promise<EvolucaoClinica> {
-  const novaEvolucao: EvolucaoClinica = {
-    id: String(Date.now()),
-    data: "Hoje",
-    sessao: "Sessão concluída · Registro clínico",
-    resumo,
-  };
-
-  try {
-    await fetchApi("/evolucoes", {
-      method: "POST",
-      body: JSON.stringify({ prontuarioId: Number(prontuarioId), conteudo: resumo }),
-    });
-    return novaEvolucao;
-  } catch (erro) {
-    if (erro instanceof ApiError && erro.status === 403) {
-      throw erro;
-    }
-
-    const paciente = bancoLocal.find((p) => p.id === pacienteId);
-    if (paciente) {
-      paciente.evolucoes = [novaEvolucao, ...paciente.evolucoes];
-      paciente.ultimaEvolucao = "Hoje";
-    }
-    return novaEvolucao;
-  }
+export async function registrarEvolucao(prontuarioId: string, sessaoId: string, resumo: string): Promise<EvolucaoClinica> {
+  const resposta = await fetchApi<EvolucaoApiDTO>("/evolucoes", {
+    method: "POST",
+    body: JSON.stringify({ prontuarioId: Number(prontuarioId), sessaoId: Number(sessaoId), conteudo: resumo }),
+  });
+  return converterEvolucao(resposta);
 }
 
-export async function buscarCatalogoCid(termo: string): Promise<string[]> {
-  try {
-    const query = encodeURIComponent(termo);
-    return await fetchApi<string[]>(`/cid?termo=${query}`);
-  } catch {
-    const filtro = termo.trim().toLowerCase();
-    if (!filtro) return CATALOGO_CID;
-    return CATALOGO_CID.filter((item) => item.toLowerCase().includes(filtro));
-  }
+export function buscarCatalogoCid(termo: string): Promise<string[]> {
+  return fetchApi<string[]>(`/cid?termo=${encodeURIComponent(termo)}`);
 }

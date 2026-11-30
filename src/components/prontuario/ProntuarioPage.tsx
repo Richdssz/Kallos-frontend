@@ -6,15 +6,16 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
   ChevronDown,
-  Lock,
   ScanFace,
   ShieldAlert,
 } from "lucide-react";
 import { useUiStore } from "@/store/uiStore";
+import { useAuthStore } from "@/store/painel/authStore";
 import { ApiError } from "@/services/api";
 import {
   atualizarProntuario,
   buscarProntuario,
+  buscarSessoesConcluidas,
   listarPacientesParaProntuario,
   registrarEvolucao,
 } from "@/services/prontuario/prontuarioService";
@@ -32,9 +33,9 @@ export function ProntuarioPage({
   const router = useRouter();
   const queryClient = useQueryClient();
   const mostrarNotificacao = useUiStore((s) => s.mostrarNotificacao);
+  const psicologoId = useAuthStore((s) => s.usuario?.id ?? "");
 
   const [pacienteId, setPacienteId] = useState(pacienteIdInicial);
-  const [acessoNegadoSimulado, setAcessoNegadoSimulado] = useState(false);
   const [modalCidAberto, setModalCidAberto] = useState(false);
   const [alvoCid, setAlvoCid] = useState<"principal" | "secundario">("principal");
 
@@ -52,6 +53,11 @@ export function ProntuarioPage({
     queryFn: listarPacientesParaProntuario,
   });
 
+  const { data: sessoesConcluidas = [] } = useQuery({
+    queryKey: ["sessoes-concluidas", pacienteId, psicologoId],
+    queryFn: () => buscarSessoesConcluidas(pacienteId, psicologoId),
+    enabled: Boolean(pacienteId && psicologoId),
+  });
   const nomeSelecionado =
     pacientesLista.find((p) => p.id === pacienteId)?.nome ?? "";
 
@@ -64,7 +70,7 @@ export function ProntuarioPage({
   } = useQuery({
     queryKey: ["prontuario", pacienteId],
     queryFn: () => buscarProntuario(pacienteId, nomeSelecionado),
-    enabled: Boolean(pacienteId) && !acessoNegadoSimulado,
+    enabled: Boolean(pacienteId),
     retry: (tentativas, erroAtual) => {
       if (erroAtual instanceof ApiError && erroAtual.status === 403) return false;
       return tentativas < 1;
@@ -72,7 +78,7 @@ export function ProntuarioPage({
   });
 
   const erro403Real = error instanceof ApiError && error.status === 403;
-  const mostrarAcessoNegado = acessoNegadoSimulado || erro403Real;
+  const mostrarAcessoNegado = erro403Real;
 
   useEffect(() => {
     if (!pacienteAtual) return;
@@ -105,12 +111,8 @@ export function ProntuarioPage({
   });
 
   const evolucaoMutation = useMutation({
-    mutationFn: (resumo: string) =>
-      registrarEvolucao(
-        pacienteId,
-        pacienteAtual?.prontuarioId ?? pacienteId,
-        resumo,
-      ),
+    mutationFn: ({ resumo, sessaoId }: { resumo: string; sessaoId: string }) =>
+      registrarEvolucao(pacienteAtual?.prontuarioId ?? pacienteId, sessaoId, resumo),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["prontuario", pacienteId] });
       mostrarNotificacao("sucesso", "Evolução clínica registrada no histórico.");
@@ -121,7 +123,6 @@ export function ProntuarioPage({
   });
 
   function selecionarPaciente(novoId: string) {
-    setAcessoNegadoSimulado(false);
     setPacienteId(novoId);
     router.push(novoId ? `/prontuario/${novoId}` : "/prontuario");
   }
@@ -166,19 +167,6 @@ export function ProntuarioPage({
               </select>
               <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-verde-acinzentado" />
             </div>
-
-            <button
-              type="button"
-              onClick={() => setAcessoNegadoSimulado(!acessoNegadoSimulado)}
-              className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-medium transition-colors cursor-pointer ${
-                mostrarAcessoNegado
-                  ? "border-red-200 bg-red-50 text-red-800"
-                  : "border-salvia-claro bg-white text-verde-acinzentado hover:bg-salvia-claro/40"
-              }`}
-            >
-              <Lock className="h-3.5 w-3.5" />
-              Simular acesso 403
-            </button>
           </div>
         </header>
 
@@ -253,10 +241,11 @@ export function ProntuarioPage({
               observacoes={observacoes}
               salvando={salvarMutation.isPending}
               registrandoEvolucao={evolucaoMutation.isPending}
+              sessoesConcluidas={sessoesConcluidas}
               onChangeAnamnese={setAnamnese}
               onChangeObservacoes={setObservacoes}
               onSalvar={() => salvarMutation.mutate()}
-              onRegistrarEvolucao={(resumo) => evolucaoMutation.mutate(resumo)}
+              onRegistrarEvolucao={(resumo, sessaoId) => evolucaoMutation.mutate({ resumo, sessaoId })}
             />
 
             <ClassificacaoCidCard
@@ -300,17 +289,6 @@ export function ProntuarioPage({
               Editar registro clínico{" "}
               <span className="fonte-codigo ml-1 text-[11px] text-verde-acinzentado">
                 RF-F22
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setAcessoNegadoSimulado(true)}
-              className="rounded-lg border border-salvia-claro bg-creme/60 px-3 py-1.5 text-xs text-verde-profundo hover:bg-salvia-claro/50 transition-colors cursor-pointer"
-            >
-              Acesso negado{" "}
-              <span className="fonte-codigo ml-1 text-[11px] text-verde-acinzentado">
-                RF-F25
               </span>
             </button>
           </div>
