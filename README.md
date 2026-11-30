@@ -2,6 +2,13 @@
 
 Interface web moderna construída com **Next.js 15+ (App Router)**, **React 19**, **TypeScript** e **Tailwind CSS**, desenvolvida para a cadeira de Programação Frontend e integrada ao projeto **PI3**.
 
+## 👥 Integrantes da Equipe
+
+- Micael Barros da Silva
+- Rafael Pimentel
+- Matheus Alves
+- Richard Silva
+
 ## 🚀 Tecnologias
 - Next.js (App Router)
 - React
