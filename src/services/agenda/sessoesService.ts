@@ -30,7 +30,7 @@ function ordenarSessoes(lista: SessaoResponseDTO[]): SessaoResponseDTO[] {
   });
 }
 
-// GET /api/sessoes?inicio=YYYY-MM-DD&fim=YYYY-MM-DD&pacienteId=&status=
+// GET /api/sessoes?inicioSemana=YYYY-MM-DD&fimSemana=YYYY-MM-DD&pacienteId=&status=
 export async function listarSessoesSemana(
   filtros: FiltrosAgenda
 ): Promise<SessaoResponseDTO[]> {
@@ -49,8 +49,8 @@ export async function listarSessoesSemana(
   }
 
   const params = new URLSearchParams();
-  params.set("inicio", inicioSemana);
-  params.set("fim", fimSemana);
+  params.set("inicioSemana", inicioSemana);
+  params.set("fimSemana", fimSemana);
   if (pacienteId) params.set("pacienteId", pacienteId);
   if (status !== "Todos") params.set("status", status);
 

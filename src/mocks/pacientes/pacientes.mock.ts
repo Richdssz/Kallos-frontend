@@ -238,21 +238,21 @@ export const PACIENTES_MOCK: PacienteResponseDTO[] = [
 
 export const SESSOES_POR_PACIENTE_MOCK: Record<string, SessaoPacienteDTO[]> = {
   "1": [
-    { id: "s1", inicioEm: "2026-11-10T14:00:00", fimEm: "2026-11-10T14:50:00", modalidade: "Presencial", status: "Concluida", valor: 180, statusPagamento: "Pago" },
-    { id: "s2", inicioEm: "2026-11-03T14:00:00", fimEm: "2026-11-03T14:50:00", modalidade: "Presencial", status: "Concluida", valor: 180, statusPagamento: "Pago" },
-    { id: "s3", inicioEm: "2026-11-17T14:00:00", fimEm: "2026-11-17T14:50:00", modalidade: "Presencial", status: "Agendada", valor: 180, statusPagamento: "Pendente" },
+    { id: "s1", data: "2026-11-10", horario: "14:00", inicioEm: "2026-11-10T14:00:00", fimEm: "2026-11-10T14:50:00", modalidade: "Presencial", status: "Concluida", valor: 180, statusPagamento: "Pago" },
+    { id: "s2", data: "2026-11-03", horario: "14:00", inicioEm: "2026-11-03T14:00:00", fimEm: "2026-11-03T14:50:00", modalidade: "Presencial", status: "Concluida", valor: 180, statusPagamento: "Pago" },
+    { id: "s3", data: "2026-11-17", horario: "14:00", inicioEm: "2026-11-17T14:00:00", fimEm: "2026-11-17T14:50:00", modalidade: "Presencial", status: "Agendada", valor: 180, statusPagamento: "Pendente" },
   ],
   "2": [
-    { id: "s4", inicioEm: "2026-11-10T16:00:00", fimEm: "2026-11-10T16:50:00", modalidade: "Online", status: "Concluida", valor: 200, statusPagamento: "Pago" },
-    { id: "s5", inicioEm: "2026-10-27T16:00:00", fimEm: "2026-10-27T16:50:00", modalidade: "Online", status: "Concluida", valor: 200, statusPagamento: "Pago" },
+    { id: "s4", data: "2026-11-10", horario: "16:00", inicioEm: "2026-11-10T16:00:00", fimEm: "2026-11-10T16:50:00", modalidade: "Online", status: "Concluida", valor: 200, statusPagamento: "Pago" },
+    { id: "s5", data: "2026-10-27", horario: "16:00", inicioEm: "2026-10-27T16:00:00", fimEm: "2026-10-27T16:50:00", modalidade: "Online", status: "Concluida", valor: 200, statusPagamento: "Pago" },
   ],
   "3": [
-    { id: "s6", inicioEm: "2026-11-06T10:00:00", fimEm: "2026-11-06T10:50:00", modalidade: "Presencial", status: "Concluida", valor: 160, statusPagamento: "Pago" },
+    { id: "s6", data: "2026-11-06", horario: "10:00", inicioEm: "2026-11-06T10:00:00", fimEm: "2026-11-06T10:50:00", modalidade: "Presencial", status: "Concluida", valor: 160, statusPagamento: "Pago" },
   ],
   "4": [
-    { id: "s7", inicioEm: "2026-11-04T18:00:00", fimEm: "2026-11-04T18:50:00", modalidade: "Presencial", status: "Concluida", valor: 180, statusPagamento: "Pendente" },
+    { id: "s7", data: "2026-11-04", horario: "18:00", inicioEm: "2026-11-04T18:00:00", fimEm: "2026-11-04T18:50:00", modalidade: "Presencial", status: "Concluida", valor: 180, statusPagamento: "Pendente" },
   ],
   "5": [
-    { id: "s8", inicioEm: "2026-10-29T09:00:00", fimEm: "2026-10-29T09:50:00", modalidade: "Presencial", status: "Concluida", valor: 150, statusPagamento: "Pago" },
+    { id: "s8", data: "2026-10-29", horario: "09:00", inicioEm: "2026-10-29T09:00:00", fimEm: "2026-10-29T09:50:00", modalidade: "Presencial", status: "Concluida", valor: 150, statusPagamento: "Pago" },
   ],
 };

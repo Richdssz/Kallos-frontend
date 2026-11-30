@@ -55,13 +55,16 @@ export interface PacienteRequestDTO {
   observacoes?: string;
 }
 
-// Equivalente ao histórico retornado por GET /api/pacientes/{id}/sessoes.
+// Equivalente ao histórico retornado por GET /api/pacientes/{id}/sessoes (SessaoResponseDTO).
 export interface SessaoPacienteDTO {
   id: string;
-  inicioEm: string;
-  fimEm: string;
+  data: string;
+  horario: string;
+  duracaoMinutos?: number;
+  inicioEm?: string;
+  fimEm?: string;
   modalidade: "Presencial" | "Online";
-  status: "Agendada" | "Concluida" | "Cancelada";
+  status: "Agendada" | "EmAndamento" | "Concluida" | "Cancelada";
   valor: number;
   statusPagamento: "Pendente" | "Pago";
 }
