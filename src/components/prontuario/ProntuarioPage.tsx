@@ -10,12 +10,10 @@ import {
   ShieldAlert,
 } from "lucide-react";
 import { useUiStore } from "@/store/uiStore";
-import { useAuthStore } from "@/store/painel/authStore";
 import { ApiError } from "@/services/api";
 import {
   atualizarProntuario,
   buscarProntuario,
-  buscarSessoesConcluidas,
   listarPacientesParaProntuario,
   registrarEvolucao,
 } from "@/services/prontuario/prontuarioService";
@@ -33,7 +31,6 @@ export function ProntuarioPage({
   const router = useRouter();
   const queryClient = useQueryClient();
   const mostrarNotificacao = useUiStore((s) => s.mostrarNotificacao);
-  const psicologoId = useAuthStore((s) => s.usuario?.id ?? "");
 
   const [pacienteId, setPacienteId] = useState(pacienteIdInicial);
   const [modalCidAberto, setModalCidAberto] = useState(false);
@@ -53,14 +50,6 @@ export function ProntuarioPage({
     queryFn: listarPacientesParaProntuario,
   });
 
-  const { data: sessoesConcluidas = [] } = useQuery({
-    queryKey: ["sessoes-concluidas", pacienteId, psicologoId],
-    queryFn: () => buscarSessoesConcluidas(pacienteId, psicologoId),
-    enabled: Boolean(pacienteId && psicologoId),
-  });
-  const nomeSelecionado =
-    pacientesLista.find((p) => p.id === pacienteId)?.nome ?? "";
-
   const {
     data: pacienteAtual,
     isLoading,
@@ -69,7 +58,7 @@ export function ProntuarioPage({
     refetch,
   } = useQuery({
     queryKey: ["prontuario", pacienteId],
-    queryFn: () => buscarProntuario(pacienteId, nomeSelecionado),
+    queryFn: () => buscarProntuario(pacienteId),
     enabled: Boolean(pacienteId),
     retry: (tentativas, erroAtual) => {
       if (erroAtual instanceof ApiError && erroAtual.status === 403) return false;
@@ -78,7 +67,15 @@ export function ProntuarioPage({
   });
 
   const erro403Real = error instanceof ApiError && error.status === 403;
-  const mostrarAcessoNegado = erro403Real;
+
+  const nomePacienteExibido =
+    pacientesLista.find((p) => p.id === pacienteId)?.nome ??
+    pacienteAtual?.nome ??
+    "";
+
+  const prontuarioComNome = pacienteAtual
+    ? { ...pacienteAtual, nome: nomePacienteExibido || pacienteAtual.nome }
+    : undefined;
 
   useEffect(() => {
     if (!pacienteAtual) return;
@@ -111,14 +108,23 @@ export function ProntuarioPage({
   });
 
   const evolucaoMutation = useMutation({
-    mutationFn: ({ resumo, sessaoId }: { resumo: string; sessaoId: string }) =>
-      registrarEvolucao(pacienteAtual?.prontuarioId ?? pacienteId, sessaoId, resumo),
+    mutationFn: ({ sessaoId, resumo }: { sessaoId: string; resumo: string }) =>
+      registrarEvolucao(
+        pacienteId,
+        pacienteAtual?.prontuarioId ?? pacienteId,
+        sessaoId,
+        resumo,
+      ),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["prontuario", pacienteId] });
       mostrarNotificacao("sucesso", "Evolução clínica registrada no histórico.");
     },
-    onError: () => {
-      mostrarNotificacao("erro", "Erro ao registrar evolução clínica.");
+    onError: (erro) => {
+      const mensagem =
+        erro instanceof ApiError
+          ? erro.message
+          : "Não foi possível registrar a evolução clínica.";
+      mostrarNotificacao("erro", mensagem);
     },
   });
 
@@ -131,8 +137,6 @@ export function ProntuarioPage({
     setAlvoCid(alvo);
     setModalCidAberto(true);
   }
-
-  const primeiroPacienteId = pacientesLista[0]?.id ?? "1";
 
   return (
     <div className="min-h-screen bg-creme text-verde-profundo">
@@ -170,7 +174,7 @@ export function ProntuarioPage({
           </div>
         </header>
 
-        {mostrarAcessoNegado ? (
+        {erro403Real ? (
           <section className="flex flex-col items-center justify-center rounded-2xl border border-red-200 bg-white px-6 py-16 text-center shadow-xs">
             <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-red-50 text-red-700">
               <ShieldAlert className="h-5 w-5" />
@@ -216,14 +220,16 @@ export function ProntuarioPage({
               <div className="mt-4 h-10 rounded-xl bg-creme" />
             </div>
           </section>
-        ) : isError || !pacienteAtual ? (
+        ) : isError || !prontuarioComNome ? (
           <section className="flex flex-col items-center justify-center rounded-2xl border border-salvia-claro bg-white px-6 py-16 text-center shadow-xs">
             <AlertCircle className="mb-3 h-8 w-8 text-red-600" />
             <h2 className="fonte-titulo text-lg font-bold text-verde-profundo">
               Não foi possível carregar o prontuário
             </h2>
             <p className="mt-1 text-xs text-verde-acinzentado">
-              Verifique sua conexão e tente novamente.
+              {error instanceof ApiError
+                ? error.message
+                : "Verifique sua conexão e tente novamente."}
             </p>
             <button
               type="button"
@@ -236,16 +242,17 @@ export function ProntuarioPage({
         ) : (
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             <ProntuarioAbasCard
-              paciente={pacienteAtual}
+              paciente={prontuarioComNome}
               anamnese={anamnese}
               observacoes={observacoes}
               salvando={salvarMutation.isPending}
               registrandoEvolucao={evolucaoMutation.isPending}
-              sessoesConcluidas={sessoesConcluidas}
               onChangeAnamnese={setAnamnese}
               onChangeObservacoes={setObservacoes}
               onSalvar={() => salvarMutation.mutate()}
-              onRegistrarEvolucao={(resumo, sessaoId) => evolucaoMutation.mutate({ resumo, sessaoId })}
+              onRegistrarEvolucao={(sessaoId, resumo) =>
+                evolucaoMutation.mutate({ sessaoId, resumo })
+              }
             />
 
             <ClassificacaoCidCard
@@ -257,7 +264,6 @@ export function ProntuarioPage({
             />
           </div>
         )}
-
       </div>
 
       <ModalBuscaCid

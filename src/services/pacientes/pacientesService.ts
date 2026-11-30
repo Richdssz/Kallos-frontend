@@ -101,7 +101,17 @@ export async function listarSessoesPaciente(
   return sessoes.map((sessao) => {
     const inicioEm = `${sessao.data}T${sessao.horario}:00`;
     const fimEm = new Date(new Date(inicioEm).getTime() + sessao.duracaoMinutos * 60000).toISOString();
-    return { id: String(sessao.id), inicioEm, fimEm, modalidade: sessao.modalidade, status: sessao.status, valor: sessao.valor, statusPagamento: sessao.statusPagamento };
+    return {
+      id: String(sessao.id),
+      data: sessao.data,
+      horario: sessao.horario,
+      inicioEm,
+      fimEm,
+      modalidade: sessao.modalidade,
+      status: sessao.status,
+      valor: sessao.valor,
+      statusPagamento: sessao.statusPagamento,
+    };
   });
 }
 

@@ -263,8 +263,11 @@ export default function PerfilPacientePage() {
                 ) : (
                   <div className="space-y-2.5">
                     {sessoes.map((sessao) => {
+                      const dataSessao = sessao.data ?? sessao.inicioEm ?? "";
                       const horario =
-                        sessao.inicioEm.split("T")[1]?.slice(0, 5) ?? "";
+                        sessao.horario ??
+                        sessao.inicioEm?.split("T")[1]?.slice(0, 5) ??
+                        "";
                       return (
                         <div
                           key={sessao.id}
@@ -276,7 +279,7 @@ export default function PerfilPacientePage() {
                             </div>
                             <div>
                               <p className="fonte-codigo text-xs font-semibold text-verde-profundo">
-                                {formatarDataBR(sessao.inicioEm)}
+                                {formatarDataBR(dataSessao)}
                                 {horario ? ` às ${horario}` : ""}
                               </p>
                               <p className="text-xs text-verde-acinzentado">
@@ -287,7 +290,7 @@ export default function PerfilPacientePage() {
 
                           <div className="text-right">
                             <p className="font-semibold text-verde-profundo">
-                              {sessao.valor.toLocaleString("pt-BR", {
+                              {Number(sessao.valor ?? 0).toLocaleString("pt-BR", {
                                 style: "currency",
                                 currency: "BRL",
                               })}

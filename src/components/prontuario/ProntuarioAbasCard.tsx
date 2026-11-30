@@ -1,21 +1,19 @@
 "use client";
 
-import { useState } from "react";
-import { Lock, Plus, Save } from "lucide-react";
-import type { ProntuarioPaciente } from "@/types/prontuario";
-import type { SessaoConcluidaOpcao } from "@/services/prontuario/prontuarioService";
+import { useEffect, useState } from "react";
+import { ChevronDown, Lock, Plus, Save } from "lucide-react";
+import { ProntuarioCompleto } from "@/services/prontuario/prontuarioService";
 
 interface ProntuarioAbasCardProps {
-  paciente: ProntuarioPaciente;
+  paciente: ProntuarioCompleto;
   anamnese: string;
   observacoes: string;
   salvando: boolean;
   registrandoEvolucao: boolean;
-  sessoesConcluidas: SessaoConcluidaOpcao[];
   onChangeAnamnese: (texto: string) => void;
   onChangeObservacoes: (texto: string) => void;
   onSalvar: () => void;
-  onRegistrarEvolucao: (resumo: string, sessaoId: string) => void;
+  onRegistrarEvolucao: (sessaoId: string, resumo: string) => void;
 }
 
 const ABAS = [
@@ -30,19 +28,24 @@ export function ProntuarioAbasCard({
   observacoes,
   salvando,
   registrandoEvolucao,
-  sessoesConcluidas,
   onChangeAnamnese,
   onChangeObservacoes,
   onSalvar,
   onRegistrarEvolucao,
 }: ProntuarioAbasCardProps) {
   const [abaAtiva, setAbaAtiva] = useState<"anamnese" | "observacoes" | "evolucoes">("anamnese");
+  const [sessaoIdSelecionada, setSessaoIdSelecionada] = useState(
+    paciente.sessoesConcluidas[0]?.id ?? "",
+  );
   const [novaEvolucao, setNovaEvolucao] = useState("");
-  const [sessaoId, setSessaoId] = useState("");
+
+  useEffect(() => {
+    setSessaoIdSelecionada(paciente.sessoesConcluidas[0]?.id ?? "");
+  }, [paciente.id, paciente.sessoesConcluidas]);
 
   function enviarEvolucao() {
-    if (!novaEvolucao.trim() || !sessaoId) return;
-    onRegistrarEvolucao(novaEvolucao.trim(), sessaoId);
+    if (!sessaoIdSelecionada || !novaEvolucao.trim()) return;
+    onRegistrarEvolucao(sessaoIdSelecionada, novaEvolucao.trim());
     setNovaEvolucao("");
   }
 
@@ -149,36 +152,61 @@ export function ProntuarioAbasCard({
       {abaAtiva === "evolucoes" && (
         <div className="mt-5 space-y-4">
           <div className="rounded-xl border border-salvia-claro bg-creme/40 p-3.5">
-            <label className="block text-xs font-semibold text-verde-profundo">
-              Nova evolução
+            <label
+              htmlFor="sessao-evolucao"
+              className="block text-xs font-semibold text-verde-profundo"
+            >
+              Nova evolução (vinculada a uma sessão concluída)
             </label>
-            <select
-              value={sessaoId}
-              onChange={(e) => setSessaoId(e.target.value)}
-              aria-label="Sessão concluída"
-              className="mt-2 w-full rounded-lg border border-salvia-claro bg-white p-2.5 text-xs"
-            >
-              <option value="">Selecione uma sessão concluída</option>
-              {sessoesConcluidas.map((sessao) => (
-                <option key={sessao.id} value={sessao.id}>{sessao.rotulo}</option>
-              ))}
-            </select>
-            <textarea
-              rows={3}
-              value={novaEvolucao}
-              onChange={(e) => setNovaEvolucao(e.target.value)}
-              placeholder="Descreva a evolução clínica da sessão..."
-              className="mt-2 w-full rounded-lg border border-salvia-claro bg-white p-2.5 text-xs text-verde-profundo outline-none focus:border-verde-kallos"
-            />
-            <button
-              type="button"
-              disabled={registrandoEvolucao || !sessaoId || !novaEvolucao.trim()}
-              onClick={enviarEvolucao}
-              className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-verde-kallos px-3 py-1.5 text-xs font-medium text-white hover:bg-verde-profundo disabled:opacity-60 transition-colors cursor-pointer"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              {registrandoEvolucao ? "Registrando..." : "Registrar evolução"}
-            </button>
+
+            {paciente.sessoesConcluidas.length === 0 ? (
+              <p className="mt-2 rounded-lg border border-dashed border-salvia-claro bg-white px-3 py-2.5 text-xs text-verde-acinzentado">
+                Conclua uma sessão na Agenda para habilitar o registro de
+                evolução clínica para este paciente.
+              </p>
+            ) : (
+              <>
+                <div className="relative mt-2">
+                  <select
+                    id="sessao-evolucao"
+                    value={sessaoIdSelecionada}
+                    onChange={(e) => setSessaoIdSelecionada(e.target.value)}
+                    className="w-full appearance-none rounded-lg border border-salvia-claro bg-white py-2 pl-3 pr-9 text-xs text-verde-profundo outline-none focus:border-verde-kallos cursor-pointer"
+                  >
+                    {paciente.sessoesConcluidas.map((sessao) => (
+                      <option key={sessao.id} value={sessao.id}>
+                        {sessao.rotulo}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-verde-acinzentado" />
+                </div>
+
+                <textarea
+                  rows={3}
+                  value={novaEvolucao}
+                  onChange={(e) => setNovaEvolucao(e.target.value)}
+                  placeholder="Descreva a evolução clínica da sessão..."
+                  className="mt-2 w-full rounded-lg border border-salvia-claro bg-white p-2.5 text-xs text-verde-profundo outline-none focus:border-verde-kallos"
+                />
+
+                <button
+                  type="button"
+                  disabled={
+                    registrandoEvolucao ||
+                    !sessaoIdSelecionada ||
+                    !novaEvolucao.trim()
+                  }
+                  onClick={enviarEvolucao}
+                  className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-verde-kallos px-3 py-1.5 text-xs font-medium text-white hover:bg-verde-profundo disabled:opacity-60 transition-colors cursor-pointer"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  {registrandoEvolucao
+                    ? "Registrando..."
+                    : "Registrar evolução"}
+                </button>
+              </>
+            )}
           </div>
 
           <div className="space-y-2.5">
