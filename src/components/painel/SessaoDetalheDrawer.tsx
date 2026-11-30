@@ -4,7 +4,6 @@ import {
   Clock,
   FileText,
   MapPin,
-  User,
   Video,
   X,
 } from 'lucide-react';
@@ -98,16 +97,6 @@ export function SessaoDetalheDrawer({
                 </dt>
                 <dd className="font-mono font-medium text-[#1D2C20] tabular-nums">
                   {sessao.horario} ({sessao.duracaoMinutos} min)
-                </dd>
-              </div>
-
-              <div className="flex items-center justify-between py-3">
-                <dt className="flex items-center gap-2 text-[#556650]">
-                  <User className="h-4 w-4 text-[#7F8F7A]" strokeWidth={1.75} />
-                  Atendimento
-                </dt>
-                <dd className="font-medium text-[#1D2C20]">
-                  {sessao.tipoAtendimento}
                 </dd>
               </div>
 

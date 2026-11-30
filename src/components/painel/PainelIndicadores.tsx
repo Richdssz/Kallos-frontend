@@ -82,15 +82,6 @@ export function PainelIndicadores({
   const totalHoje =
     dados.atendimentosHojeRealizados + dados.atendimentosHojePrevistos;
 
-  const textoPendencias =
-    dados.evolucoesPendentes > 0
-      ? ` · ${dados.evolucoesPendentes} ${
-          dados.evolucoesPendentes === 1
-            ? 'evolução pendente'
-            : 'evoluções pendentes'
-        }`
-      : ' · Em dia';
-
   const cartoes = [
     {
       id: 'pacientes-ativos',
@@ -119,7 +110,7 @@ export function PainelIndicadores({
       id: 'prontuarios-7dias',
       titulo: 'Prontuários atualizados',
       valor: dados.prontuariosAtualizados7Dias,
-      detalhe: `Últimos 7 dias${textoPendencias}`,
+      detalhe: `Últimos 7 dias`,
       icone: FileCheck2,
     },
   ];

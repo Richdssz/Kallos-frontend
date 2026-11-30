@@ -371,8 +371,6 @@ export function AtendimentosHojeCard({
                           {nomeExibido}
                         </p>
                         <p className="truncate text-xs text-[#556650]">
-                          {sessao.tipoAtendimento}
-                          <span aria-hidden="true"> · </span>
                           <span className="font-mono tabular-nums">
                             {sessao.duracaoMinutos} min
                           </span>
