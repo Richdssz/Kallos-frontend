@@ -18,6 +18,10 @@ import {
   IdentificationCard,
 } from "@phosphor-icons/react";
 import { ApiError, fetchApi } from "@/services/api";
+import { supabase } from "@/services/supabaseClient";
+import { buscarUsuarioAtual } from "@/services/auth/usuarioApi";
+import { useAuthStore as useSessaoAuthStore } from "@/store/auth/authStore";
+import { useAuthStore as usePainelAuthStore } from "@/store/painel/authStore";
 
 // Regras de validação do formulário
 const cadastroSchema = z.object({
@@ -49,6 +53,10 @@ type CadastroData = z.infer<typeof cadastroSchema>;
 
 export default function CriarContaPage() {
   const router = useRouter();
+  const iniciarSessao = useSessaoAuthStore((state) => state.login);
+  const definirUsuarioReal = usePainelAuthStore(
+    (state) => state.definirUsuarioReal,
+  );
   const [senhaVisivel, setSenhaVisivel] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [erroEnvio, setErroEnvio] = useState("");
@@ -99,8 +107,35 @@ export default function CriarContaPage() {
         method: "POST",
         body: JSON.stringify(data),
       });
+
+      if (!supabase) {
+        throw new Error("A configuração do Supabase não foi encontrada.");
+      }
+
+      const { data: sessao, error: erroLogin } =
+        await supabase.auth.signInWithPassword({
+          email: data.email.trim(),
+          password: data.senha,
+        });
+
+      if (erroLogin || !sessao.session) {
+        throw new Error(
+          "Conta criada, mas não foi possível iniciar a sessão automaticamente.",
+        );
+      }
+
+      const token = sessao.session.access_token;
+      const usuarioReal = await buscarUsuarioAtual(token);
+      definirUsuarioReal(usuarioReal);
+
+      const tempoExpiracao = sessao.session.expires_in ?? 3600;
+      const secure = window.location.protocol === "https:" ? "; Secure" : "";
+      document.cookie = `kallos-auth=true; Path=/; SameSite=Lax; Max-Age=${tempoExpiracao}${secure}`;
+      document.cookie = `kallos-token=${encodeURIComponent(token)}; Path=/; SameSite=Lax; Max-Age=${tempoExpiracao}${secure}`;
+      iniciarSessao(data.email.trim());
       setCadastroConcluido(true);
-      window.setTimeout(() => router.push("/login"), 1500);
+      router.replace("/painel");
+      router.refresh();
     } catch (erro) {
       setErroEnvio(
         erro instanceof ApiError
@@ -149,7 +184,7 @@ export default function CriarContaPage() {
 
           {cadastroConcluido && (
             <p role="status" className="rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-800">
-              Conta criada. Você será direcionado para entrar.
+              Conta criada. Abrindo seu painel.
             </p>
           )}
 
